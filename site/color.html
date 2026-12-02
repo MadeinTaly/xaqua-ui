@@ -1,0 +1,433 @@
+
+<!DOCTYPE html>
+<html lang="it" id="html-root">
+<head>
+  <script src="@@BASE@@xa-compose.js"></script>
+  <script src="@@BASE@@esp-shim.js"></script>
+  <script>
+    (function() {
+      if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+        document.documentElement.classList.add('dark');
+      }
+    })();
+  </script>
+  <script>
+    // Dietro il tunnel Cloudflare l'app è protetta da Cloudflare Access: quando la
+    // sessione scade, le fetch AJAX seguono il redirect e ricevono l'HTML della pagina
+    // di login. Senza questo guard il JS fa response.json() su dell'HTML e l'interfaccia
+    // si rompe in silenzio con "Unexpected token '<'".
+    (function() {
+      var origFetch = window.fetch.bind(window);
+      var warned = false;
+      function sessionExpired() {
+        if (warned) return;
+        warned = true;
+        var bar = document.createElement('div');
+        bar.style.cssText = 'position:fixed;left:0;right:0;top:0;z-index:9999;padding:12px;'
+          + 'background:#b91c1c;color:#fff;font:600 14px system-ui;text-align:center;cursor:pointer';
+        bar.textContent = 'Sessione Cloudflare Access scaduta — tocca qui per rientrare';
+        bar.onclick = function() { window.location.reload(); };
+        (document.body || document.documentElement).appendChild(bar);
+      }
+      window.fetch = function(input, init) {
+        return origFetch(input, init).then(function(res) {
+          var url = res.url || '';
+          var isApi = typeof input === 'string' && input.indexOf('/api') === 0;
+          var ct = res.headers.get('content-type') || '';
+          if (isApi && (url.indexOf('cloudflareaccess.com') !== -1
+              || (res.ok && ct.indexOf('text/html') !== -1))) {
+            sessionExpired();
+            throw new Error('Sessione scaduta: autenticazione Cloudflare Access richiesta');
+          }
+          return res;
+        });
+      };
+    })();
+  </script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Xaqua Web Controller</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            ocean: { 900: '#102824', 800: '#193730', 700: '#23453c', 600: '#38574b' }
+          }
+        }
+      }
+    }
+  </script>
+  <link rel="stylesheet" href="@@BASE@@css/app.css?v=organic-2">
+</head>
+<body class="app-shell">
+  <div class="water-ambient" aria-hidden="true"><div class="water-glow"></div><div class="water-ripple water-ripple-one"></div><div class="water-ripple water-ripple-two"></div></div>
+  <a class="app-skip-link" href="#main-content">Vai al contenuto</a>
+
+  <!-- Sidebar — visibile solo su desktop (lg+) -->
+  <aside class="app-sidebar">
+    <div class="app-brand">
+      <div class="flex items-center gap-3">
+        <div class="app-brand-mark relative">X
+          <span class="dev-dot absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full bg-gray-400 border-2 border-blue-900 dark:border-ocean-900" title="Stato lampada"></span>
+        </div>
+        <div>
+          <div class="app-brand-name">xaqua</div>
+          <div class="app-brand-description">Luce, naturalmente.</div>
+        </div>
+      </div>
+    </div>
+
+    <nav class="app-sidebar-nav" aria-label="Navigazione principale">
+      <a href="#/" aria-label="Home"           class="nav-link ">
+        <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
+        Home
+      </a>
+      <a href="#/color" aria-label="Colore" aria-current="page"     class="nav-link active">
+        <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21a4 4 0 01-4-4V5a2 2 0 012-2h4a2 2 0 012 2v12a4 4 0 01-4 4zm0 0h12a2 2 0 002-2v-4a2 2 0 00-2-2h-2.343M11 7.343l1.657-1.657a2 2 0 012.828 0l2.829 2.829a2 2 0 010 2.828l-8.486 8.485M7 17h.01"/></svg>
+        Colore
+      </a>
+      <a href="#/schedule" aria-label="Giornata"   class="nav-link ">
+        <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+        Giornata
+      </a>
+      <a href="#/lampinfo" aria-label="Lampada"   class="nav-link ">
+        <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"/></svg>
+        Lampada
+      </a>
+      <div class="pt-2 border-t border-white/10 mt-2">
+        <a href="#/settings" aria-label="Impostazioni"  class="nav-link ">
+          <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+          Impostazioni
+        </a>
+        </div>
+    </nav>
+
+    <div class="app-sidebar-footer">
+      <!-- Power toggle -->
+      <div id="power-toggle-wrap" class="flex items-center justify-between mb-3">
+        <span class="text-xs text-blue-300 font-medium">Lampada</span>
+        <label class="relative inline-flex items-center cursor-pointer shrink-0">
+          <input type="checkbox" id="power-toggle" aria-label="Accendi la lampada" class="sr-only peer" onchange="togglePower(this.checked)">
+          <div class="w-11 h-6 bg-red-500 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-500"></div>
+        </label>
+      </div>
+      <div id="connection-status" class="flex items-center gap-2 text-xs text-blue-300">
+        <div id="status-dot" class="w-2 h-2 rounded-full bg-gray-400 shrink-0"></div>
+        <span id="status-text" class="truncate">Connessione...</span>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Main content -->
+  <main id="main-content" class="app-main" tabindex="-1">
+    <div class="app-content">
+      
+<div class="max-w-2xl mx-auto">
+  <h1 class="text-2xl font-bold mb-2">Controllo Colore</h1>
+  <p class="text-gray-500 dark:text-gray-400 text-sm mb-8">Imposta il colore istantaneo della plafoniera</p>
+
+  <div class="card">
+    <!-- Preview colore -->
+    <div id="color-preview" class="w-full h-20 rounded-xl mb-4 transition-all duration-300" style="background: rgb(0,0,80)"></div>
+    <div class="flex items-center gap-3 mb-8">
+      <button type="button" id="btn-types" class="btn-secondary" aria-haspopup="dialog">Scegli un tipo</button>
+      <span id="color-loaded" class="text-xs text-gray-500 dark:text-gray-400" role="status"></span>
+    </div>
+
+    <!-- Slider Amber -->
+    <div class="mb-6">
+      <div class="flex justify-between items-center mb-2">
+        <label class="label mb-0 flex items-center gap-2">
+          <span class="w-3 h-3 rounded-full bg-amber-400 inline-block"></span>
+          Ambra
+        </label>
+        <span class="text-sm font-bold text-amber-500" id="val-amber">0</span>
+      </div>
+      <input type="range" min="0" max="100" value="0" class="w-full h-2 slider-amber" id="slider-amber" oninput="updatePreview()">
+    </div>
+
+    <!-- Slider Blue -->
+    <div class="mb-6">
+      <div class="flex justify-between items-center mb-2">
+        <label class="label mb-0 flex items-center gap-2">
+          <span class="w-3 h-3 rounded-full bg-blue-500 inline-block"></span>
+          Blu
+        </label>
+        <span class="text-sm font-bold text-blue-500" id="val-blue">0</span>
+      </div>
+      <input type="range" min="0" max="100" value="0" class="w-full h-2 slider-blue" id="slider-blue" oninput="updatePreview()">
+    </div>
+
+    <!-- Slider White -->
+    <div class="mb-6">
+      <div class="flex justify-between items-center mb-2">
+        <label class="label mb-0 flex items-center gap-2">
+          <span class="w-3 h-3 rounded-full bg-gray-300 inline-block"></span>
+          Bianco
+        </label>
+        <span class="text-sm font-bold text-gray-400" id="val-white">0</span>
+      </div>
+      <input type="range" min="0" max="100" value="0" class="w-full h-2 slider-white" id="slider-white" oninput="updatePreview()">
+    </div>
+
+    <!-- Slider Power -->
+    <div class="mb-8">
+      <div class="flex justify-between items-center mb-2">
+        <label class="label mb-0 flex items-center gap-2">
+          <span class="w-3 h-3 rounded-full bg-emerald-500 inline-block"></span>
+          Potenza
+        </label>
+        <span class="text-sm font-bold text-emerald-500" id="val-power">100</span>
+      </div>
+      <input type="range" min="0" max="100" value="100" class="w-full h-2 slider-power" id="slider-power" oninput="updatePreview()">
+    </div>
+
+    <button onclick="applyColor()" class="btn-primary w-full" id="btn-apply">
+      Applica Colore
+    </button>
+    <button onclick="backToSchedule()" class="btn-secondary w-full mt-3">Torna alla schedule</button>
+  </div>
+
+  <div class="card mt-6">
+    <h2 class="text-lg font-bold mb-1">Effetti</h2>
+    <p class="text-gray-500 dark:text-gray-400 text-sm mb-4">Sopra il colore attuale, con dissolvenza. Niente lampi di notte.</p>
+    <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 mb-6" id="fx-buttons">
+      <button type="button" class="btn-secondary" data-fx="clouds">☁️ Nuvole</button>
+      <button type="button" class="btn-secondary" data-fx="rain">🌧️ Pioggia</button>
+      <button type="button" class="btn-secondary" data-fx="lightning">⚡ Fulmini</button>
+      <button type="button" class="btn-secondary" data-fx="storm">⛈️ Temporale</button>
+      <button type="button" class="btn-secondary" data-fx="ripple">🌊 Riflessi</button>
+      <button type="button" class="btn-secondary" data-fx="fog">🌫️ Nebbia</button>
+    </div>
+    <div class="mb-4">
+      <div class="flex justify-between mb-2"><label class="label mb-0" for="fx-intensity">Intensità</label><span class="text-sm font-bold" id="fx-intensity-val">50</span></div>
+      <input type="range" min="0" max="100" value="50" class="w-full h-2" id="fx-intensity" oninput="document.getElementById('fx-intensity-val').textContent=this.value">
+    </div>
+    <div class="mb-4">
+      <div class="flex justify-between mb-2"><label class="label mb-0" for="fx-speed">Velocità (lente → veloci)</label><span class="text-sm font-bold" id="fx-speed-val">50</span></div>
+      <input type="range" min="0" max="100" value="50" class="w-full h-2" id="fx-speed" oninput="document.getElementById('fx-speed-val').textContent=this.value">
+    </div>
+    <div class="mb-6">
+      <label class="label" for="fx-duration">Durata</label>
+      <select id="fx-duration" class="input w-full">
+        <option value="0">Senza fine (finché non fermi)</option>
+        <option value="30">30 minuti</option>
+        <option value="60">1 ora</option>
+        <option value="180">3 ore</option>
+        <option value="480">8 ore</option>
+      </select>
+    </div>
+    <button type="button" onclick="stopEffect()" class="btn-secondary w-full">Ferma effetto</button>
+    <p id="fx-status" class="text-xs text-gray-500 dark:text-gray-400 mt-3" role="status"></p>
+  </div>
+</div>
+
+<dialog id="type-dialog" class="w-full max-w-2xl rounded-2xl p-0 bg-white dark:bg-ocean-800 text-gray-900 dark:text-gray-100 backdrop:bg-black/50" aria-labelledby="type-dialog-title">
+  <div class="flex items-center justify-between px-5 pt-4 pb-2">
+    <h2 id="type-dialog-title" class="text-lg font-bold">Scegli un tipo</h2>
+    <button type="button" id="type-close" class="text-2xl leading-none px-2" aria-label="Chiudi">×</button>
+  </div>
+  <div id="type-grid" class="px-5 pb-5 max-h-[70vh] overflow-y-auto"></div>
+</dialog>
+
+<script>
+window.__COLOR__ = { types: [{"id":"alba","label":"Alba","emoji":"🌅","group":null,"color":{"Amber":0,"Blue":100,"White":0,"Power":100}},{"id":"alba-nuvoloso","label":"Alba nuvoloso","emoji":"🌅⛅","group":null,"color":{"Amber":0,"Blue":100,"White":0,"Power":80}},{"id":"alba-piovoso","label":"Alba piovoso","emoji":"🌅🌧️","group":null,"color":{"Amber":0,"Blue":100,"White":0,"Power":60}},{"id":"mattina","label":"Mattina","emoji":"🌤️","group":null,"color":{"Amber":0,"Blue":100,"White":20,"Power":100}},{"id":"mattina-nuvoloso","label":"Mattina nuvoloso","emoji":"🌤️⛅","group":null,"color":{"Amber":0,"Blue":100,"White":20,"Power":80}},{"id":"mattina-piovoso","label":"Mattina piovoso","emoji":"🌤️🌧️","group":null,"color":{"Amber":0,"Blue":100,"White":20,"Power":60}},{"id":"picco","label":"Picco","emoji":"☀️","group":null,"color":{"Amber":100,"Blue":100,"White":80,"Power":100}},{"id":"picco-nuvoloso","label":"Picco nuvoloso","emoji":"☀️⛅","group":null,"color":{"Amber":100,"Blue":100,"White":80,"Power":80}},{"id":"picco-piovoso","label":"Picco piovoso","emoji":"☀️🌧️","group":null,"color":{"Amber":100,"Blue":100,"White":80,"Power":60}},{"id":"pomeriggio","label":"Pomeriggio","emoji":"🌞","group":null,"color":{"Amber":50,"Blue":100,"White":20,"Power":100}},{"id":"pomeriggio-nuvoloso","label":"Pomeriggio nuvoloso","emoji":"🌞⛅","group":null,"color":{"Amber":50,"Blue":100,"White":20,"Power":80}},{"id":"pomeriggio-piovoso","label":"Pomeriggio piovoso","emoji":"🌞🌧️","group":null,"color":{"Amber":50,"Blue":100,"White":20,"Power":60}},{"id":"tramonto","label":"Tramonto","emoji":"🌇","group":null,"color":{"Amber":10,"Blue":50,"White":5,"Power":100}},{"id":"tramonto-nuvoloso","label":"Tramonto nuvoloso","emoji":"🌇⛅","group":null,"color":{"Amber":10,"Blue":50,"White":5,"Power":80}},{"id":"tramonto-piovoso","label":"Tramonto piovoso","emoji":"🌇🌧️","group":null,"color":{"Amber":10,"Blue":50,"White":5,"Power":60}},{"id":"sera","label":"Sera","emoji":"🌆","group":null,"color":{"Amber":10,"Blue":50,"White":0,"Power":50}},{"id":"sera-nuvoloso","label":"Sera nuvoloso","emoji":"🌆⛅","group":null,"color":{"Amber":10,"Blue":50,"White":0,"Power":40}},{"id":"sera-piovoso","label":"Sera piovoso","emoji":"🌆🌧️","group":null,"color":{"Amber":10,"Blue":50,"White":0,"Power":30}},{"id":"novilunio","label":"Novilunio","emoji":"🌑","group":null,"color":{"Amber":0,"Blue":0,"White":0,"Power":1}},{"id":"crescente","label":"Crescente","emoji":"🌒","group":null,"color":{"Amber":0,"Blue":2,"White":0,"Power":80}},{"id":"mezzaluna","label":"Mezzaluna","emoji":"🌓","group":null,"color":{"Amber":0,"Blue":4,"White":0,"Power":80}},{"id":"plenilunio","label":"Plenilunio","emoji":"🌕","group":null,"color":{"Amber":0,"Blue":8,"White":0,"Power":80}},{"id":"fonda-crescente","label":"Notte fonda crescente","emoji":"🌒✨","group":null,"color":{"Amber":0,"Blue":100,"White":0,"Power":4}},{"id":"fonda-mezzaluna","label":"Notte fonda mezzaluna","emoji":"🌓✨","group":null,"color":{"Amber":0,"Blue":70,"White":70,"Power":4}},{"id":"fonda-plenilunio","label":"Notte fonda plenilunio","emoji":"🌕✨","group":null,"color":{"Amber":0,"Blue":100,"White":100,"Power":4}},{"id":"spento","label":"Spento","emoji":"⚫","group":null,"color":{"Amber":0,"Blue":0,"White":0,"Power":0}},{"id":"aurora-rosa","label":"Aurora rosa","emoji":"🌸","group":"Alba e aurora","color":{"Amber":30,"Blue":60,"White":5,"Power":30}},{"id":"alba-attinica","label":"Alba attinica","emoji":"💙","group":"Alba e aurora","color":{"Amber":0,"Blue":100,"White":0,"Power":40}},{"id":"prima-luce","label":"Prima luce","emoji":"🕯️","group":"Alba e aurora","color":{"Amber":5,"Blue":40,"White":0,"Power":20}},{"id":"alba-dorata","label":"Alba dorata","emoji":"🌄","group":"Alba e aurora","color":{"Amber":60,"Blue":70,"White":10,"Power":60}},{"id":"alba-nebbiosa","label":"Alba nebbiosa","emoji":"🌫️","group":"Alba e aurora","color":{"Amber":10,"Blue":80,"White":20,"Power":35}},{"id":"alba-tropicale","label":"Alba tropicale","emoji":"🏝️","group":"Alba e aurora","color":{"Amber":20,"Blue":100,"White":15,"Power":70}},{"id":"zenit","label":"Zenit tropicale","emoji":"🔆","group":"Pieno giorno","color":{"Amber":70,"Blue":100,"White":100,"Power":100}},{"id":"laguna","label":"Laguna turchese","emoji":"🏖️","group":"Pieno giorno","color":{"Amber":15,"Blue":100,"White":70,"Power":85}},{"id":"mezzogiorno-reef","label":"Mezzogiorno reef","emoji":"🪸","group":"Pieno giorno","color":{"Amber":50,"Blue":100,"White":80,"Power":90}},{"id":"cielo-terso","label":"Cielo terso","emoji":"🩵","group":"Pieno giorno","color":{"Amber":30,"Blue":100,"White":90,"Power":95}},{"id":"giorno-velato","label":"Giorno velato","emoji":"🌥️","group":"Pieno giorno","color":{"Amber":40,"Blue":100,"White":60,"Power":65}},{"id":"luce-filtrata","label":"Luce tra le mangrovie","emoji":"🌿","group":"Pieno giorno","color":{"Amber":60,"Blue":80,"White":40,"Power":55}},{"id":"acqua-profonda","label":"Acqua profonda","emoji":"🐋","group":"Pieno giorno","color":{"Amber":5,"Blue":100,"White":30,"Power":60}},{"id":"banco-sabbia","label":"Banco di sabbia","emoji":"🐚","group":"Pieno giorno","color":{"Amber":50,"Blue":90,"White":100,"Power":80}},{"id":"temporale-lontano","label":"Temporale lontano","emoji":"⛈️","group":"Meteo","color":{"Amber":10,"Blue":100,"White":30,"Power":35}},{"id":"acquazzone","label":"Acquazzone","emoji":"🌦️","group":"Meteo","color":{"Amber":20,"Blue":100,"White":50,"Power":45}},{"id":"foschia","label":"Foschia","emoji":"🌁","group":"Meteo","color":{"Amber":30,"Blue":90,"White":60,"Power":40}},{"id":"nubi-sparse","label":"Nubi sparse","emoji":"🌤️","group":"Meteo","color":{"Amber":60,"Blue":100,"White":70,"Power":80}},{"id":"cielo-plumbeo","label":"Cielo plumbeo","emoji":"☁️","group":"Meteo","color":{"Amber":20,"Blue":100,"White":40,"Power":30}},{"id":"dopo-pioggia","label":"Dopo la pioggia","emoji":"🌈","group":"Meteo","color":{"Amber":50,"Blue":100,"White":90,"Power":90}},{"id":"ora-dorata","label":"Ora dorata","emoji":"🟠","group":"Tramonto e sera","color":{"Amber":100,"Blue":40,"White":20,"Power":65}},{"id":"tramonto-fuoco","label":"Tramonto di fuoco","emoji":"🔥","group":"Tramonto e sera","color":{"Amber":100,"Blue":30,"White":5,"Power":55}},{"id":"crepuscolo-viola","label":"Crepuscolo viola","emoji":"🟣","group":"Tramonto e sera","color":{"Amber":40,"Blue":100,"White":0,"Power":35}},{"id":"ora-blu","label":"Ora blu","emoji":"🔷","group":"Tramonto e sera","color":{"Amber":0,"Blue":80,"White":10,"Power":30}},{"id":"fluorescenza","label":"Fluorescenza coralli","emoji":"🧬","group":"Tramonto e sera","color":{"Amber":0,"Blue":100,"White":0,"Power":20}},{"id":"sera-attinica","label":"Sera attinica","emoji":"🌊","group":"Tramonto e sera","color":{"Amber":0,"Blue":100,"White":5,"Power":15}},{"id":"ultimo-chiarore","label":"Ultimo chiarore","emoji":"🌆","group":"Tramonto e sera","color":{"Amber":10,"Blue":60,"White":0,"Power":12}},{"id":"crepuscolo-marino","label":"Crepuscolo marino","emoji":"⚓","group":"Tramonto e sera","color":{"Amber":5,"Blue":70,"White":5,"Power":20}},{"id":"luna-blu","label":"Chiaro di luna blu","emoji":"🌌","group":"Notte","color":{"Amber":0,"Blue":10,"White":2,"Power":80}},{"id":"bioluminescenza","label":"Bioluminescenza","emoji":"✨","group":"Notte","color":{"Amber":0,"Blue":4,"White":0,"Power":80}},{"id":"luna-argento","label":"Luna d'argento","emoji":"🌖","group":"Notte","color":{"Amber":0,"Blue":8,"White":6,"Power":80}},{"id":"notte-stellata","label":"Notte stellata","emoji":"⭐","group":"Notte","color":{"Amber":0,"Blue":3,"White":1,"Power":80}},{"id":"luna-calante","label":"Luna calante","emoji":"🌘","group":"Notte","color":{"Amber":0,"Blue":5,"White":1,"Power":80}},{"id":"notte-tropicale","label":"Notte tropicale","emoji":"🌴","group":"Notte","color":{"Amber":0,"Blue":6,"White":0,"Power":80}},{"id":"luce-cortesia","label":"Luce di cortesia","emoji":"🔦","group":"Notte","color":{"Amber":0,"Blue":100,"White":10,"Power":6}},{"id":"notte-fluo","label":"Notte fluorescente","emoji":"🔮","group":"Notte","color":{"Amber":0,"Blue":100,"White":0,"Power":5}},{"id":"moonlight","label":"Moonlight","emoji":"🌙","group":"Notte","color":{"Amber":0,"Blue":60,"White":0,"Power":5}},{"id":"solo-attinico","label":"Solo attinico","emoji":"💠","group":"Speciali","color":{"Amber":0,"Blue":100,"White":0,"Power":100}},{"id":"sps-boost","label":"Boost SPS","emoji":"💎","group":"Speciali","color":{"Amber":30,"Blue":100,"White":100,"Power":100}},{"id":"lps-soft","label":"LPS morbido","emoji":"🪼","group":"Speciali","color":{"Amber":20,"Blue":100,"White":50,"Power":60}},{"id":"vetrina","label":"Vetrina","emoji":"🖼️","group":"Speciali","color":{"Amber":60,"Blue":90,"White":100,"Power":90}},{"id":"luce-foto","label":"Luce foto","emoji":"📷","group":"Speciali","color":{"Amber":50,"Blue":70,"White":100,"Power":100}},{"id":"manutenzione","label":"Manutenzione","emoji":"🧽","group":"Speciali","color":{"Amber":40,"Blue":40,"White":100,"Power":70}},{"id":"fx-nuvole-lente","label":"Nuvole lente","emoji":"☁️","group":"Effetti","color":{"Amber":60,"Blue":100,"White":70,"Power":80}},{"id":"fx-nuvole-veloci","label":"Nuvole veloci","emoji":"🌬️","group":"Effetti","color":{"Amber":60,"Blue":100,"White":70,"Power":80}},{"id":"fx-pioggia","label":"Pioggia","emoji":"🌧️","group":"Effetti","color":{"Amber":20,"Blue":100,"White":50,"Power":45}},{"id":"fx-fulmini","label":"Fulmini","emoji":"⚡","group":"Effetti","color":{"Amber":10,"Blue":100,"White":30,"Power":35}},{"id":"fx-temporale","label":"Temporale","emoji":"⛈️","group":"Effetti","color":{"Amber":10,"Blue":100,"White":20,"Power":30}},{"id":"fx-riflessi","label":"Riflessi","emoji":"〰️","group":"Effetti","color":{"Amber":40,"Blue":100,"White":90,"Power":90}},{"id":"fx-nebbia","label":"Nebbia","emoji":"🌫️","group":"Effetti","color":{"Amber":30,"Blue":90,"White":60,"Power":40}},{"id":"moonlight-sfumata","label":"Moonlight (sfumata)","emoji":"🌙","group":"Notte","color":{"Amber":0,"Blue":60,"White":0,"Power":5}}] };
+function updatePreview() {
+  const a = +document.getElementById('slider-amber').value;
+  const b = +document.getElementById('slider-blue').value;
+  const w = +document.getElementById('slider-white').value;
+  const p = +document.getElementById('slider-power').value;
+
+  document.getElementById('val-amber').textContent = a;
+  document.getElementById('val-blue').textContent = b;
+  document.getElementById('val-white').textContent = w;
+  document.getElementById('val-power').textContent = p;
+
+  const factor = p / 100;
+  const r = Math.round((a / 100) * 200 * factor);
+  const g = Math.round((w / 100) * 150 * factor + (a / 100) * 50 * factor);
+  const bl = Math.round((b / 100) * 255 * factor + (w / 100) * 100 * factor);
+  document.getElementById('color-preview').style.background = `rgb(${r},${g},${bl})`;
+}
+
+async function applyColor() {
+  const btn = document.getElementById('btn-apply');
+  btn.disabled = true;
+  btn.textContent = 'Caricamento...';
+  try {
+    await fetch('/api/color', {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({
+        Amber: +document.getElementById('slider-amber').value,
+        Blue:  +document.getElementById('slider-blue').value,
+        White: +document.getElementById('slider-white').value,
+        Power: +document.getElementById('slider-power').value
+      })
+    });
+    showToast('Colore impostato con successo', 'success');
+  } catch(e) {
+    showToast('Errore impostazione colore', 'error');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Applica Colore';
+  }
+}
+
+async function post(url, body) {
+  const r = await fetch(url, { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(body || {}) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || r.status);
+  return j;
+}
+async function backToSchedule() {
+  try { await post('/api/color/auto'); showToast('Torna alla schedule', 'success'); }
+  catch (e) { showToast('Errore: ' + e.message, 'error'); }
+}
+document.getElementById('fx-buttons').addEventListener('click', async (ev) => {
+  const btn = ev.target.closest('[data-fx]');
+  if (!btn) return;
+  try {
+    await post('/api/effect', {
+      name: btn.dataset.fx,
+      intensity: +document.getElementById('fx-intensity').value,
+      speed: +document.getElementById('fx-speed').value,
+      durationMin: +document.getElementById('fx-duration').value
+    });
+    document.getElementById('fx-status').textContent = 'Attivo: ' + btn.textContent.trim();
+    showToast('Effetto avviato', 'success');
+  } catch (e) { showToast('Errore: ' + e.message, 'error'); }
+});
+async function stopEffect() {
+  try { await post('/api/effect/stop'); document.getElementById('fx-status').textContent = 'Effetto in uscita (5 s)'; }
+  catch (e) { showToast('Errore: ' + e.message, 'error'); }
+}
+
+// Carica colore attuale
+fetch('/api/color').then(r => r.json()).then(c => {
+  if (!c) return;
+  document.getElementById('slider-amber').value = c.Amber || 0;
+  document.getElementById('slider-blue').value  = c.Blue  || 0;
+  document.getElementById('slider-white').value = c.White || 0;
+  document.getElementById('slider-power').value = c.Power !== undefined ? c.Power : 100;
+  updatePreview();
+}).catch(() => {});
+</script>
+<script src="@@BASE@@js/color-types.js?v=d459607c"></script>
+
+    </div>
+  </main>
+
+  <!-- Navigazione mobile con etichette sempre visibili -->
+  <nav class="app-mobile-nav" aria-label="Navigazione mobile">
+    <!-- Power toggle mobile -->
+    <div class="flex-1 flex flex-col items-center justify-center py-2 min-h-[52px]">
+      <div class="flex items-center gap-1.5">
+        <label class="relative inline-flex items-center cursor-pointer">
+          <input type="checkbox" id="power-toggle-mobile" aria-label="Accendi la lampada" class="sr-only peer" onchange="togglePower(this.checked)">
+          <div class="w-10 h-5 bg-red-500 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-emerald-500"></div>
+        </label>
+        <div id="status-dot-mobile" class="w-2 h-2 rounded-full bg-gray-400"></div>
+      </div>
+      <span class="text-[9px] font-medium mt-0.5 text-gray-400 dark:text-gray-500" id="power-label-mobile">OFF</span>
+    </div>
+    <a href="#/" aria-label="Home"  class="flex-1 flex flex-col items-center justify-center py-2 min-h-[52px] text-gray-400 dark:text-gray-500">
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
+      <span class="text-[9px] font-medium mt-0.5">Home</span>
+    </a>
+    <a href="#/color" aria-label="Colore" aria-current="page" class="flex-1 flex flex-col items-center justify-center py-2 min-h-[52px] text-blue-600 dark:text-blue-400">
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21a4 4 0 01-4-4V5a2 2 0 012-2h4a2 2 0 012 2v12a4 4 0 01-4 4zm0 0h12a2 2 0 002-2v-4a2 2 0 00-2-2h-2.343M11 7.343l1.657-1.657a2 2 0 012.828 0l2.829 2.829a2 2 0 010 2.828l-8.486 8.485M7 17h.01"/></svg>
+      <span class="text-[9px] font-medium mt-0.5">Colore</span>
+    </a>
+    <a href="#/schedule" aria-label="Giornata"  class="flex-1 flex flex-col items-center justify-center py-2 min-h-[52px] text-gray-400 dark:text-gray-500">
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+      <span class="text-[9px] font-medium mt-0.5">Giornata</span>
+    </a>
+    <a href="#/lampinfo" aria-label="Lampada"  class="flex-1 flex flex-col items-center justify-center py-2 min-h-[52px] text-gray-400 dark:text-gray-500">
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"/></svg>
+      <span class="text-[9px] font-medium mt-0.5">Lampada</span>
+    </a>
+    <a href="#/settings" aria-label="Impostazioni"  class="flex-1 flex flex-col items-center justify-center py-2 min-h-[52px] text-gray-400 dark:text-gray-500">
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+      <span class="text-[9px] font-medium mt-0.5">Impost.</span>
+    </a>
+  </nav>
+
+  <!-- Stato lampada mobile -->
+  <div class="app-mobile-status" role="status">
+    <span class="dev-dot w-2.5 h-2.5 rounded-full bg-gray-400"></span>
+    <span class="dev-dot-label text-[10px] text-gray-500 dark:text-gray-400">…</span>
+  </div>
+
+  <!-- Toast container -->
+  <div id="toast-container" role="status" aria-live="polite"></div>
+
+  <script src="@@BASE@@js/ambient.js?v=organic-2"></script>
+  <script src="@@BASE@@js/main.js"></script>
+  <script>
+    (function() {
+      var dot  = document.getElementById('status-dot');
+      var text = document.getElementById('status-text');
+      var mdot = document.getElementById('status-dot-mobile');
+      if (!dot && !mdot) return;
+      function setStatus(color, label) {
+        if (dot) { dot.className = 'w-2 h-2 rounded-full ' + color + ' shrink-0'; }
+        if (mdot) { mdot.className = 'w-2 h-2 rounded-full ' + color + ' shrink-0'; }
+        if (text) { text.textContent = label; }
+      }
+      function checkStatus() {
+        var ctrl = new AbortController();
+        var timer = setTimeout(function() { ctrl.abort(); }, 5000);
+        fetch('/api/ping', { signal: ctrl.signal })
+          .then(function(r) { return r.json(); })
+          .then(function(data) {
+            clearTimeout(timer);
+            setStatus(data.online ? 'bg-emerald-400' : 'bg-red-400', data.online ? 'Connessa' : 'Non raggiungibile');
+          })
+          .catch(function(err) {
+            clearTimeout(timer);
+            setStatus(err.name === 'AbortError' ? 'bg-yellow-400' : 'bg-gray-400', err.name === 'AbortError' ? 'Timeout' : 'Non configurato');
+          });
+      }
+      setStatus('bg-gray-400', 'Connessione...');
+      checkStatus();
+      setInterval(checkStatus, 30000);
+    })();
+
+    // Power toggle — init + handler
+    (function() {
+      var dt = document.getElementById('power-toggle');
+      var mb = document.getElementById('power-toggle-mobile');
+      var ml = document.getElementById('power-label-mobile');
+      if (!dt) return;
+
+      // Init: leggi stato da API
+      fetch('/api/power').then(function(r){return r.json();}).then(function(d) {
+        var isOn = !d.lampOff;
+        dt.checked = isOn;
+        if (mb) { mb.checked = isOn; }
+        if (ml) { ml.textContent = isOn ? 'ON' : 'OFF'; ml.className = 'text-[9px] font-medium mt-0.5 ' + (isOn ? 'text-emerald-500' : 'text-gray-400 dark:text-gray-500'); }
+      }).catch(function(){});
+
+      // Handler globale
+      window.togglePower = function(isOn) {
+        dt.checked = isOn;
+        if (mb) mb.checked = isOn;
+        if (ml) { ml.textContent = isOn ? 'ON' : 'OFF'; ml.className = 'text-[9px] font-medium mt-0.5 ' + (isOn ? 'text-emerald-500' : 'text-gray-400 dark:text-gray-500'); }
+        fetch('/api/power', {
+          method: 'POST',
+          headers: {'Content-Type':'application/json'},
+          body: JSON.stringify({ on: isOn })
+        }).then(function(r){return r.json();}).then(function(d) {
+          if (d.ok) showToast(isOn ? 'Lampada accesa' : 'Lampada spenta', 'success');
+          else showToast('Errore', 'error');
+        }).catch(function(){ showToast('Errore di connessione', 'error'); });
+      };
+    })();
+  </script>
+</body>
+</html>
+

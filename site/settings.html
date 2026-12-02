@@ -1,0 +1,447 @@
+
+<!DOCTYPE html>
+<html lang="it" id="html-root">
+<head>
+  <script src="@@BASE@@xa-compose.js"></script>
+  <script src="@@BASE@@esp-shim.js"></script>
+  <script>
+    (function() {
+      if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+        document.documentElement.classList.add('dark');
+      }
+    })();
+  </script>
+  <script>
+    // Dietro il tunnel Cloudflare l'app è protetta da Cloudflare Access: quando la
+    // sessione scade, le fetch AJAX seguono il redirect e ricevono l'HTML della pagina
+    // di login. Senza questo guard il JS fa response.json() su dell'HTML e l'interfaccia
+    // si rompe in silenzio con "Unexpected token '<'".
+    (function() {
+      var origFetch = window.fetch.bind(window);
+      var warned = false;
+      function sessionExpired() {
+        if (warned) return;
+        warned = true;
+        var bar = document.createElement('div');
+        bar.style.cssText = 'position:fixed;left:0;right:0;top:0;z-index:9999;padding:12px;'
+          + 'background:#b91c1c;color:#fff;font:600 14px system-ui;text-align:center;cursor:pointer';
+        bar.textContent = 'Sessione Cloudflare Access scaduta — tocca qui per rientrare';
+        bar.onclick = function() { window.location.reload(); };
+        (document.body || document.documentElement).appendChild(bar);
+      }
+      window.fetch = function(input, init) {
+        return origFetch(input, init).then(function(res) {
+          var url = res.url || '';
+          var isApi = typeof input === 'string' && input.indexOf('/api') === 0;
+          var ct = res.headers.get('content-type') || '';
+          if (isApi && (url.indexOf('cloudflareaccess.com') !== -1
+              || (res.ok && ct.indexOf('text/html') !== -1))) {
+            sessionExpired();
+            throw new Error('Sessione scaduta: autenticazione Cloudflare Access richiesta');
+          }
+          return res;
+        });
+      };
+    })();
+  </script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Xaqua Web Controller</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            ocean: { 900: '#102824', 800: '#193730', 700: '#23453c', 600: '#38574b' }
+          }
+        }
+      }
+    }
+  </script>
+  <link rel="stylesheet" href="@@BASE@@css/app.css?v=organic-2">
+</head>
+<body class="app-shell">
+  <div class="water-ambient" aria-hidden="true"><div class="water-glow"></div><div class="water-ripple water-ripple-one"></div><div class="water-ripple water-ripple-two"></div></div>
+  <a class="app-skip-link" href="#main-content">Vai al contenuto</a>
+
+  <!-- Sidebar — visibile solo su desktop (lg+) -->
+  <aside class="app-sidebar">
+    <div class="app-brand">
+      <div class="flex items-center gap-3">
+        <div class="app-brand-mark relative">X
+          <span class="dev-dot absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full bg-gray-400 border-2 border-blue-900 dark:border-ocean-900" title="Stato lampada"></span>
+        </div>
+        <div>
+          <div class="app-brand-name">xaqua</div>
+          <div class="app-brand-description">Luce, naturalmente.</div>
+        </div>
+      </div>
+    </div>
+
+    <nav class="app-sidebar-nav" aria-label="Navigazione principale">
+      <a href="#/" aria-label="Home"           class="nav-link ">
+        <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
+        Home
+      </a>
+      <a href="#/color" aria-label="Colore"      class="nav-link ">
+        <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21a4 4 0 01-4-4V5a2 2 0 012-2h4a2 2 0 012 2v12a4 4 0 01-4 4zm0 0h12a2 2 0 002-2v-4a2 2 0 00-2-2h-2.343M11 7.343l1.657-1.657a2 2 0 012.828 0l2.829 2.829a2 2 0 010 2.828l-8.486 8.485M7 17h.01"/></svg>
+        Colore
+      </a>
+      <a href="#/schedule" aria-label="Giornata"   class="nav-link ">
+        <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+        Giornata
+      </a>
+      <a href="#/lampinfo" aria-label="Lampada"   class="nav-link ">
+        <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"/></svg>
+        Lampada
+      </a>
+      <div class="pt-2 border-t border-white/10 mt-2">
+        <a href="#/settings" aria-label="Impostazioni" aria-current="page" class="nav-link active">
+          <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+          Impostazioni
+        </a>
+        </div>
+    </nav>
+
+    <div class="app-sidebar-footer">
+      <!-- Power toggle -->
+      <div id="power-toggle-wrap" class="flex items-center justify-between mb-3">
+        <span class="text-xs text-blue-300 font-medium">Lampada</span>
+        <label class="relative inline-flex items-center cursor-pointer shrink-0">
+          <input type="checkbox" id="power-toggle" aria-label="Accendi la lampada" class="sr-only peer" onchange="togglePower(this.checked)">
+          <div class="w-11 h-6 bg-red-500 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-500"></div>
+        </label>
+      </div>
+      <div id="connection-status" class="flex items-center gap-2 text-xs text-blue-300">
+        <div id="status-dot" class="w-2 h-2 rounded-full bg-gray-400 shrink-0"></div>
+        <span id="status-text" class="truncate">Connessione...</span>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Main content -->
+  <main id="main-content" class="app-main" tabindex="-1">
+    <div class="app-content">
+      
+<div class="max-w-2xl mx-auto">
+  <h1 class="text-2xl font-bold mb-8">Impostazioni</h1>
+
+  <!-- Dispositivo -->
+  <div class="card mb-6">
+    <h2 class="font-semibold mb-4 flex items-center gap-2">
+      <svg class="w-4 h-4 text-blue-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"/></svg>
+      Dispositivo
+    </h2>
+    <div class="space-y-4">
+      <div>
+        <label class="label">Indirizzo IP Plafoniera</label>
+        <input type="text" id="device-ip" class="input" placeholder="192.168.1.1">
+      </div>
+      <div class="flex gap-3">
+        <button onclick="testConnection()" class="btn-secondary flex-1" id="btn-test">
+          Testa Connessione
+        </button>
+        <div id="test-result" class="flex items-center text-sm font-medium px-3"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Meteo -->
+  <div class="card mb-6">
+    <h2 class="font-semibold mb-4 flex items-center gap-2">
+      <svg class="w-4 h-4 text-yellow-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 15a4 4 0 004 4h9a5 5 0 10-.1-9.999 5.002 5.002 0 10-9.78 2.096A4.001 4.001 0 003 15z"/></svg>
+      Meteo
+    </h2>
+    <div class="space-y-4">
+      <div>
+        <label class="label">API Key OpenWeatherMap</label>
+        <input type="text" id="weather-apikey" class="input" placeholder="API Key OpenWeatherMap">
+      </div>
+    </div>
+  </div>
+
+  <!-- Power Scale -->
+  <div class="card mb-6">
+    <h2 class="font-semibold mb-4 flex items-center gap-2">
+      <svg class="w-4 h-4 text-amber-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+      Potenza globale
+    </h2>
+    <div>
+      <label class="label">Scala potenza (%)</label>
+      <div class="flex items-center gap-4">
+        <input type="range" id="power-scale" min="0" max="100" value="100" class="flex-1" style="accent-color:#f59e0b" oninput="document.getElementById('power-scale-val').textContent=this.value+'%'">
+        <span id="power-scale-val" class="text-lg font-bold text-amber-500 w-14 text-right">100%</span>
+      </div>
+      <p class="text-xs text-gray-400 dark:text-gray-500 mt-2">Riduce tutti i valori di luminosità (Amber, Blue, White, Power) della percentuale indicata. Applicato a ogni comando inviato alla lampada.</p>
+    </div>
+  </div>
+
+  <!-- Fuso orario -->
+  <div class="card mb-6">
+    <h2 class="font-semibold mb-4 flex items-center gap-2">
+      <svg class="w-4 h-4 text-purple-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+      Fuso orario
+    </h2>
+    <div class="mb-4 flex items-center gap-3">
+      <span class="text-sm text-gray-500">Ora dell'ESP:</span>
+      <span class="font-mono text-purple-500 font-semibold" id="firmware-time">--</span>
+    </div>
+    <select id="tz-select" class="input w-full" aria-label="Fuso orario"></select>
+    <p class="text-xs text-gray-400 dark:text-gray-500 mt-2">L'ESP tiene l'ora da solo (NTP). Il fuso serve agli orari locali dei dispositivi WLED, ora legale compresa.</p>
+  </div>
+
+  <!-- Salva -->
+  <button onclick="saveSettings()" class="btn-primary w-full mb-6" id="btn-save">
+    Salva Impostazioni
+  </button>
+
+  <!-- Meteo -->
+  <div class="card mb-6">
+    <h2 class="font-semibold mb-2 flex items-center gap-2">
+      <svg class="w-4 h-4 text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 15a4 4 0 004 4h9a5 5 0 10-.1-9.999 5.002 5.002 0 10-9.78 2.096A4.001 4.001 0 003 15z"/></svg>
+      Meteo
+    </h2>
+    <p class="text-xs text-gray-500 mb-3">Verifica che API key e città (config server) rispondano e quale luogo viene risolto.</p>
+    <button onclick="testWeather()" class="btn-secondary w-full" id="btn-weather-test">Testa meteo</button>
+    <div id="weather-test-result" class="hidden mt-3 text-sm rounded-xl p-3"></div>
+  </div>
+
+  <!-- Diagnostica -->
+  <div class="card mb-6">
+    <h2 class="font-semibold mb-2 flex items-center gap-2">
+      <svg class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+      Diagnostica
+    </h2>
+    <p class="text-xs text-gray-500 mb-3">Log di sistema, oscilloscopio, verifiche in chiaro: errori di sincronizzazione meteo/luna, apply schedule, connessione device.</p>
+    <div class="flex gap-2">
+      <a href="#/logs" class="btn-secondary flex-1 inline-block text-center">Log di sistema &rarr;</a>
+      <a href="#/oscilloscope" class="btn-secondary flex-1 inline-block text-center">Oscilloscopio &rarr;</a>
+    </div>
+  </div>
+
+  
+</div>
+
+<script>
+async function loadSettings() {
+  try {
+    var data = await fetch('/api/settings').then(function(r){return r.json();});
+    if (data.device) {
+      document.getElementById('device-ip').value = data.device.ip || '';
+    }
+    fillTimezones((data.device && data.device.timezone) || 'Europe/Rome');
+    if (data.weather) {
+      document.getElementById('weather-apikey').value = data.weather.apiKey || '';
+    }
+    var ps = data.powerScale !== undefined ? data.powerScale : 100;
+    document.getElementById('power-scale').value = ps;
+    document.getElementById('power-scale-val').textContent = ps + '%';
+  } catch(e) {}
+}
+
+async function saveSettings() {
+  var btn = document.getElementById('btn-save');
+  btn.disabled = true;
+  btn.textContent = 'Caricamento...';
+  try {
+    var r = await fetch('/api/settings', {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({
+        device: {
+          ip: document.getElementById('device-ip').value,
+          timezone: document.getElementById('tz-select').value
+        },
+        weather: {
+          apiKey: document.getElementById('weather-apikey').value
+        },
+        powerScale: parseInt(document.getElementById('power-scale').value)
+      })
+    });
+    var d = await r.json();
+    if (d.ok) showToast('Impostazioni salvate', 'success');
+    else showToast(d.error || 'Errore salvataggio', 'error');
+  } catch(e) { showToast('Errore salvataggio', 'error'); }
+  finally {
+    btn.disabled = false;
+    btn.textContent = 'Salva Impostazioni';
+  }
+}
+
+async function testConnection() {
+  var btn = document.getElementById('btn-test');
+  var result = document.getElementById('test-result');
+  btn.disabled = true;
+  result.textContent = '...';
+  result.className = 'flex items-center text-sm font-medium px-3 text-gray-400';
+  try {
+    var data = await fetch('/api/settings/test-connection', { method: 'POST' }).then(function(r){return r.json();});
+    if (data.connected) {
+      result.textContent = '✓ Connesso';
+      result.className = 'flex items-center text-sm font-medium px-3 text-emerald-500';
+    } else {
+      result.textContent = '✗ Non raggiungibile';
+      result.className = 'flex items-center text-sm font-medium px-3 text-red-500';
+    }
+  } catch(e) {
+    result.textContent = '✗ Errore';
+    result.className = 'flex items-center text-sm font-medium px-3 text-red-500';
+  } finally { btn.disabled = false; }
+}
+
+async function loadFirmwareTime() {
+  try {
+    var data = await fetch('/api/home').then(function(r){return r.json();});
+    if (data.time) document.getElementById('firmware-time').textContent = data.time;
+  } catch(e) {}
+}
+
+function fillTimezones(current) {
+  var sel = document.getElementById('tz-select');
+  var zones = (Intl.supportedValuesOf && Intl.supportedValuesOf('timeZone')) || ['Europe/Rome'];
+  if (zones.indexOf(current) < 0) zones.unshift(current);
+  sel.innerHTML = zones.map(function (z) { return '<option>' + z + '</option>'; }).join('');
+  sel.value = current;
+}
+
+async function testWeather() {
+  var btn = document.getElementById('btn-weather-test');
+  var box = document.getElementById('weather-test-result');
+  var old = btn.textContent; btn.disabled = true; btn.textContent = 'Verifico...';
+  try {
+    var d = await fetch('/api/weather/test').then(function(r){ return r.json(); });
+    box.classList.remove('hidden');
+    if (d.ok) {
+      box.className = 'mt-3 text-sm rounded-xl p-3 bg-emerald-50 dark:bg-emerald-900/20 text-emerald-700 dark:text-emerald-300';
+      box.innerHTML = '✓ <b>' + d.resolved + '</b> · ' + (d.desc || d.condition) +
+        (d.tempC != null ? (' · ' + d.tempC + '°C') : '') +
+        '<div class="text-xs opacity-70 mt-1">condizione: ' + d.condition + ' · query: ' + d.query + '</div>';
+    } else {
+      box.className = 'mt-3 text-sm rounded-xl p-3 bg-red-50 dark:bg-red-900/20 text-red-700 dark:text-red-300';
+      box.textContent = '✕ ' + (d.error || 'errore');
+    }
+  } catch (e) {
+    box.classList.remove('hidden');
+    box.className = 'mt-3 text-sm rounded-xl p-3 bg-red-50 dark:bg-red-900/20 text-red-700 dark:text-red-300';
+    box.textContent = '✕ ' + e.message;
+  } finally { btn.disabled = false; btn.textContent = old; }
+}
+
+loadSettings();
+loadFirmwareTime();
+</script>
+
+    </div>
+  </main>
+
+  <!-- Navigazione mobile con etichette sempre visibili -->
+  <nav class="app-mobile-nav" aria-label="Navigazione mobile">
+    <!-- Power toggle mobile -->
+    <div class="flex-1 flex flex-col items-center justify-center py-2 min-h-[52px]">
+      <div class="flex items-center gap-1.5">
+        <label class="relative inline-flex items-center cursor-pointer">
+          <input type="checkbox" id="power-toggle-mobile" aria-label="Accendi la lampada" class="sr-only peer" onchange="togglePower(this.checked)">
+          <div class="w-10 h-5 bg-red-500 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-emerald-500"></div>
+        </label>
+        <div id="status-dot-mobile" class="w-2 h-2 rounded-full bg-gray-400"></div>
+      </div>
+      <span class="text-[9px] font-medium mt-0.5 text-gray-400 dark:text-gray-500" id="power-label-mobile">OFF</span>
+    </div>
+    <a href="#/" aria-label="Home"  class="flex-1 flex flex-col items-center justify-center py-2 min-h-[52px] text-gray-400 dark:text-gray-500">
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
+      <span class="text-[9px] font-medium mt-0.5">Home</span>
+    </a>
+    <a href="#/color" aria-label="Colore"  class="flex-1 flex flex-col items-center justify-center py-2 min-h-[52px] text-gray-400 dark:text-gray-500">
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21a4 4 0 01-4-4V5a2 2 0 012-2h4a2 2 0 012 2v12a4 4 0 01-4 4zm0 0h12a2 2 0 002-2v-4a2 2 0 00-2-2h-2.343M11 7.343l1.657-1.657a2 2 0 012.828 0l2.829 2.829a2 2 0 010 2.828l-8.486 8.485M7 17h.01"/></svg>
+      <span class="text-[9px] font-medium mt-0.5">Colore</span>
+    </a>
+    <a href="#/schedule" aria-label="Giornata"  class="flex-1 flex flex-col items-center justify-center py-2 min-h-[52px] text-gray-400 dark:text-gray-500">
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+      <span class="text-[9px] font-medium mt-0.5">Giornata</span>
+    </a>
+    <a href="#/lampinfo" aria-label="Lampada"  class="flex-1 flex flex-col items-center justify-center py-2 min-h-[52px] text-gray-400 dark:text-gray-500">
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"/></svg>
+      <span class="text-[9px] font-medium mt-0.5">Lampada</span>
+    </a>
+    <a href="#/settings" aria-label="Impostazioni" aria-current="page" class="flex-1 flex flex-col items-center justify-center py-2 min-h-[52px] text-blue-600 dark:text-blue-400">
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+      <span class="text-[9px] font-medium mt-0.5">Impost.</span>
+    </a>
+  </nav>
+
+  <!-- Stato lampada mobile -->
+  <div class="app-mobile-status" role="status">
+    <span class="dev-dot w-2.5 h-2.5 rounded-full bg-gray-400"></span>
+    <span class="dev-dot-label text-[10px] text-gray-500 dark:text-gray-400">…</span>
+  </div>
+
+  <!-- Toast container -->
+  <div id="toast-container" role="status" aria-live="polite"></div>
+
+  <script src="@@BASE@@js/ambient.js?v=organic-2"></script>
+  <script src="@@BASE@@js/main.js"></script>
+  <script>
+    (function() {
+      var dot  = document.getElementById('status-dot');
+      var text = document.getElementById('status-text');
+      var mdot = document.getElementById('status-dot-mobile');
+      if (!dot && !mdot) return;
+      function setStatus(color, label) {
+        if (dot) { dot.className = 'w-2 h-2 rounded-full ' + color + ' shrink-0'; }
+        if (mdot) { mdot.className = 'w-2 h-2 rounded-full ' + color + ' shrink-0'; }
+        if (text) { text.textContent = label; }
+      }
+      function checkStatus() {
+        var ctrl = new AbortController();
+        var timer = setTimeout(function() { ctrl.abort(); }, 5000);
+        fetch('/api/ping', { signal: ctrl.signal })
+          .then(function(r) { return r.json(); })
+          .then(function(data) {
+            clearTimeout(timer);
+            setStatus(data.online ? 'bg-emerald-400' : 'bg-red-400', data.online ? 'Connessa' : 'Non raggiungibile');
+          })
+          .catch(function(err) {
+            clearTimeout(timer);
+            setStatus(err.name === 'AbortError' ? 'bg-yellow-400' : 'bg-gray-400', err.name === 'AbortError' ? 'Timeout' : 'Non configurato');
+          });
+      }
+      setStatus('bg-gray-400', 'Connessione...');
+      checkStatus();
+      setInterval(checkStatus, 30000);
+    })();
+
+    // Power toggle — init + handler
+    (function() {
+      var dt = document.getElementById('power-toggle');
+      var mb = document.getElementById('power-toggle-mobile');
+      var ml = document.getElementById('power-label-mobile');
+      if (!dt) return;
+
+      // Init: leggi stato da API
+      fetch('/api/power').then(function(r){return r.json();}).then(function(d) {
+        var isOn = !d.lampOff;
+        dt.checked = isOn;
+        if (mb) { mb.checked = isOn; }
+        if (ml) { ml.textContent = isOn ? 'ON' : 'OFF'; ml.className = 'text-[9px] font-medium mt-0.5 ' + (isOn ? 'text-emerald-500' : 'text-gray-400 dark:text-gray-500'); }
+      }).catch(function(){});
+
+      // Handler globale
+      window.togglePower = function(isOn) {
+        dt.checked = isOn;
+        if (mb) mb.checked = isOn;
+        if (ml) { ml.textContent = isOn ? 'ON' : 'OFF'; ml.className = 'text-[9px] font-medium mt-0.5 ' + (isOn ? 'text-emerald-500' : 'text-gray-400 dark:text-gray-500'); }
+        fetch('/api/power', {
+          method: 'POST',
+          headers: {'Content-Type':'application/json'},
+          body: JSON.stringify({ on: isOn })
+        }).then(function(r){return r.json();}).then(function(d) {
+          if (d.ok) showToast(isOn ? 'Lampada accesa' : 'Lampada spenta', 'success');
+          else showToast('Errore', 'error');
+        }).catch(function(){ showToast('Errore di connessione', 'error'); });
+      };
+    })();
+  </script>
+</body>
+</html>
+
