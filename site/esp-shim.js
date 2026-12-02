@@ -226,13 +226,15 @@
       }
 
       if (is('GET', '/api/settings')) {
-        let powerScale = 100;
-        try { powerScale = Math.round((await call('GET', '/api/config')).masterPower); } catch (e) { /* ESP giu': mostra 100 */ }
-        return { device: { ip: host, timezone: store.get('tz', 'Europe/Rome') }, weather: { city: store.get('city', 'Roma'), apiKeySet: !!store.get('apiKey', '') }, powerScale };
+        let powerScale = 100, uiUrl = '';
+        try { const cfg = await call('GET', '/api/config'); powerScale = Math.round(cfg.masterPower); uiUrl = cfg.ui_url || ''; } catch (e) { /* ESP giu': mostra 100 */ }
+        return { device: { ip: host, uiUrl, timezone: store.get('tz', 'Europe/Rome') }, weather: { city: store.get('city', 'Roma'), apiKeySet: !!store.get('apiKey', '') }, powerScale };
       }
       if (is('POST', '/api/settings')) {
         if (body.device && body.device.timezone) store.set('tz', body.device.timezone);
         if (body.weather && body.weather.apiKey) store.set('apiKey', body.weather.apiKey);
+        // L'ESP valida (http(s)://.../) e rifiuta con 400: l'errore arriva alla pagina.
+        if (body.device && body.device.uiUrl) await send('POST', '/api/config', { ui_url: body.device.uiUrl });
         if (body.powerScale !== undefined) {
           const ps = Number(body.powerScale);
           await send('POST', '/api/config', { masterPower: Number.isFinite(ps) ? clampInt(ps, 0, 100) : 100 });

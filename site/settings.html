@@ -139,6 +139,11 @@
         <label class="label">Indirizzo IP Plafoniera</label>
         <input type="text" id="device-ip" class="input" placeholder="192.168.1.1">
       </div>
+      <div>
+        <label class="label" for="ui-url">Indirizzo interfaccia</label>
+        <input type="url" id="ui-url" class="input" placeholder="https://.../">
+        <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">Da dove la lampada scarica questa interfaccia. Se lo sbagli, si corregge dalla pagina di emergenza della lampada (/wifi).</p>
+      </div>
       <div class="flex gap-3">
         <button onclick="testConnection()" class="btn-secondary flex-1" id="btn-test">
           Testa Connessione
@@ -230,6 +235,7 @@ async function loadSettings() {
     var data = await fetch('/api/settings').then(function(r){return r.json();});
     if (data.device) {
       document.getElementById('device-ip').value = data.device.ip || '';
+      document.getElementById('ui-url').value = data.device.uiUrl || '';
     }
     fillTimezones((data.device && data.device.timezone) || 'Europe/Rome');
     if (data.weather) {
@@ -251,6 +257,7 @@ async function saveSettings() {
       body: JSON.stringify({
         device: {
           ip: document.getElementById('device-ip').value,
+          uiUrl: document.getElementById('ui-url').value.trim(),
           timezone: document.getElementById('tz-select').value
         },
         weather: {
