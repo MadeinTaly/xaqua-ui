@@ -183,6 +183,16 @@
     </div>
   </div>
 
+  <!-- Temperatura obiettivo ventola -->
+  <div class="card mb-6" id="fan-target-card" hidden>
+    <h2 class="font-semibold mb-4">Temperatura obiettivo della lampada</h2>
+    <div class="flex items-center gap-4">
+      <input type="range" id="fan-target" min="30" max="45" value="40" class="flex-1" style="accent-color:#0ea5e9" oninput="document.getElementById('fan-target-val').textContent=this.value+' °C'">
+      <span id="fan-target-val" class="text-lg font-bold text-sky-500 w-16 text-right">40 °C</span>
+    </div>
+    <p class="text-xs text-gray-400 dark:text-gray-500 mt-2">La ventola gira al minimo che basta a restare sotto questa temperatura. Più bassa = LED più longevi ma ventola più veloce. Massimo 45 °C: sopra 48 °C la ventola sale comunque fino al 100%, a 60 °C i LED si spengono.</p>
+  </div>
+
   <!-- Fuso orario -->
   <div class="card mb-6">
     <h2 class="font-semibold mb-4 flex items-center gap-2">
@@ -244,6 +254,11 @@ async function loadSettings() {
     var ps = data.powerScale !== undefined ? data.powerScale : 100;
     document.getElementById('power-scale').value = ps;
     document.getElementById('power-scale-val').textContent = ps + '%';
+    if (data.fanTarget !== undefined) {
+      document.getElementById('fan-target').value = data.fanTarget;
+      document.getElementById('fan-target-val').textContent = data.fanTarget + ' °C';
+      document.getElementById('fan-target-card').hidden = false;
+    }
   } catch(e) {}
 }
 
@@ -263,7 +278,8 @@ async function saveSettings() {
         weather: {
           apiKey: document.getElementById('weather-apikey').value
         },
-        powerScale: parseInt(document.getElementById('power-scale').value)
+        powerScale: parseInt(document.getElementById('power-scale').value),
+        fanTarget: document.getElementById('fan-target-card').hidden ? undefined : parseInt(document.getElementById('fan-target').value)
       })
     });
     var d = await r.json();

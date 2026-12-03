@@ -235,9 +235,10 @@
       }
 
       if (is('GET', '/api/settings')) {
-        let powerScale = 100, uiUrl = '';
+        let powerScale = 100, uiUrl = '', fanTarget;
         try { const cfg = await call('GET', '/api/config'); powerScale = Math.round(cfg.masterPower); uiUrl = cfg.ui_url || ''; } catch (e) { /* ESP giu': mostra 100 */ }
-        return { device: { ip: host, uiUrl, timezone: store.get('tz', 'Europe/Rome') }, weather: { city: store.get('city', 'Roma'), apiKeySet: !!store.get('apiKey', '') }, powerScale };
+        try { const t = (await getState(true)).cooling; if (t && Number.isFinite(t.target)) fanTarget = Math.round(t.target); } catch (e) { /* senza valore la pagina nasconde il campo */ }
+        return { device: { ip: host, uiUrl, timezone: store.get('tz', 'Europe/Rome') }, weather: { city: store.get('city', 'Roma'), apiKeySet: !!store.get('apiKey', '') }, powerScale, fanTarget };
       }
       if (is('POST', '/api/settings')) {
         if (body.device && body.device.timezone) store.set('tz', body.device.timezone);
@@ -247,6 +248,11 @@
         if (body.powerScale !== undefined) {
           const ps = Number(body.powerScale);
           await send('POST', '/api/config', { masterPower: Number.isFinite(ps) ? clampInt(ps, 0, 100) : 100 });
+        }
+        if (body.fanTarget !== undefined) {
+          const t = Number(body.fanTarget);
+          if (!Number.isInteger(t) || t < 30 || t > 45) throw new HttpError(400, 'temperatura obiettivo non valida (30-45)');
+          await send('POST', '/api/fan', { target: t });
         }
         return { ok: true };
       }
