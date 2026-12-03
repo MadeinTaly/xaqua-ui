@@ -78,15 +78,13 @@
     return c ? { A: c.A, B: c.B, W: c.W, F: fd ? true : !a.hold, T: !!fd, I: fd ? fd.I : 0, O: fd ? fd.O : 0,
       X: a.fx ? a.fx.name : '', XI: a.fx ? a.fx.intensity : 50, XS: a.fx ? a.fx.speed : 50 } : null;
   }
-  function rgb(c) {
-    if (!c) return '#1a1a1a';
-    var am = c.A / 100, b = c.B / 100, w = c.W / 100;
-    var ch = function (v) { return Math.min(255, v) | 0; };
-    return 'rgb(' + ch(am * 255 + w * 255) + ',' + ch(am * 150 + w * 255 + b * 60) + ',' + ch(b * 255 + w * 255) + ')';
+  // Stesso colore della striscia sopra la curva: somma dei canali dello slot.
+  function slotRgb(c) {
+    return c ? rgb({ Amber: +c.A || 0, Blue: +c.B || 0, White: +c.W || 0 }) : '#1a1a1a';
   }
   // Anteprima: custom dal colore dello slot, gli altri dal colore fisso dell'asset.
   function previewCss(values, model) {
-    return model.id === 'custom' ? rgb(values) : rgb(assetColor(assetOf(model.id)));
+    return model.id === 'custom' ? slotRgb(values) : slotRgb(assetColor(assetOf(model.id)));
   }
 
   // La libreria non raggruppa i tipi: il primo di ogni categoria extra ha una classe e,
