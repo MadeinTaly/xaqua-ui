@@ -7,14 +7,15 @@ const defs = {
 // Formato: { orario: { condizione: { A, B, W } (intensita' gia' inclusa nei canali) } }
 // Condizioni diurne: clear, cloudy, rainy
 // Condizioni notturne: moonless, crescent, half, full
+// Tramonto e sera a meta' dell'app: senza Power separata restavano troppo forti.
 
 const SCHEDULE = {
   sunrise:   { clear: {A:0,B:100,W:0},   cloudy: {A:0,B:80,W:0},    rainy: {A:0,B:60,W:0} },
   morning:   { clear: {A:0,B:100,W:20},  cloudy: {A:0,B:80,W:16},   rainy: {A:0,B:60,W:12} },
   day:       { clear: {A:100,B:100,W:80}, cloudy: {A:80,B:80,W:64}, rainy: {A:60,B:60,W:48} },
   afternoon: { clear: {A:50,B:100,W:20},  cloudy: {A:40,B:80,W:16},  rainy: {A:30,B:60,W:12} },
-  sunset:    { clear: {A:10,B:50,W:5},    cloudy: {A:8,B:40,W:4},    rainy: {A:6,B:30,W:3} },
-  evening:   { clear: {A:5,B:25,W:0},     cloudy: {A:4,B:20,W:0},    rainy: {A:3,B:15,W:0} },
+  sunset:    { clear: {A:5,B:25,W:3},     cloudy: {A:4,B:20,W:2},    rainy: {A:3,B:15,W:2} },
+  evening:   { clear: {A:3,B:12,W:0},     cloudy: {A:2,B:10,W:0},    rainy: {A:2,B:8,W:0} },
   night:     { moonless: {A:0,B:0,W:0},  crescent: {A:0,B:2,W:0},  half: {A:0,B:3,W:0},  full: {A:0,B:6,W:0} },
   latenight: { moonless: {A:0,B:0,W:0},  crescent: {A:0,B:4,W:0}, half: {A:0,B:3,W:3}, full: {A:0,B:4,W:4} }
 };
@@ -225,12 +226,12 @@ module.exports = { fetchCurrentWeather, weatherCodeToCondition };
 const { SCHEDULE } = require('./presets');
 const { bandForTime } = require('./scheduleUtils');
 
-// --- Fasce di default: le 7 dei preset dell'app originale (ScheduleViewModel) ---
+// --- Fasce di default: quelle dell'app originale, fotoperiodo accorciato a ~10 h (10:00-20:00) ---
 const FASCE = [
-  { key: 'alba',       label: 'Alba',       defTime: '09:00' },
-  { key: 'mattina',    label: 'Mattina',    defTime: '10:00' },
-  { key: 'picco',      label: 'Picco',      defTime: '11:00' },
-  { key: 'pomeriggio', label: 'Pomeriggio', defTime: '18:00' },
+  { key: 'alba',       label: 'Alba',       defTime: '10:00' },
+  { key: 'mattina',    label: 'Mattina',    defTime: '11:00' },
+  { key: 'picco',      label: 'Picco',      defTime: '13:00' },
+  { key: 'pomeriggio', label: 'Pomeriggio', defTime: '17:00' },
   { key: 'tramonto',   label: 'Tramonto',   defTime: '19:00' },
   { key: 'sera',       label: 'Sera',       defTime: '20:00' },
   { key: 'notturna',   label: 'Notte',      defTime: '22:00' },
@@ -332,16 +333,16 @@ const PRESETS = [
   // Preset storici di xaqua-web, riespressi in asset fissi (6 fasce, niente "sera").
   { id: 'soleggiata', name: 'Giornata soleggiata', emoji: '☀️',
     sel: { alba: 'alba', mattina: 'mattina', picco: 'picco', pomeriggio: 'pomeriggio', tramonto: 'tramonto', notte: 'novilunio' },
-    times: { alba: '07:30', mattina: '09:00', picco: '12:30', pomeriggio: '16:30', tramonto: '19:00', notte: '22:00' } },
+    times: defTimes() },
   { id: 'nuvolosa', name: 'Giornata nuvolosa', emoji: '⛅',
     sel: { alba: 'alba-nuvoloso', mattina: 'mattina-nuvoloso', picco: 'picco-nuvoloso', pomeriggio: 'pomeriggio-nuvoloso', tramonto: 'tramonto-nuvoloso', notte: 'novilunio' },
-    times: { alba: '08:00', mattina: '09:30', picco: '12:00', pomeriggio: '16:00', tramonto: '18:30', notte: '21:30' } },
+    times: defTimes() },
   { id: 'plenilunio', name: 'Notte di plenilunio', emoji: '🌕',
     sel: { alba: 'alba', mattina: 'mattina', picco: 'picco', pomeriggio: 'pomeriggio-nuvoloso', tramonto: 'tramonto', notte: 'plenilunio' },
-    times: { alba: '07:30', mattina: '09:00', picco: '12:30', pomeriggio: '16:30', tramonto: '19:30', notte: '22:30' } },
+    times: defTimes() },
   { id: 'molli', name: 'Coralli molli (bio)', emoji: '🐠',
     sel: { alba: 'alba', mattina: 'mattina', picco: 'picco', pomeriggio: 'pomeriggio', tramonto: 'tramonto', notte: 'spento' },
-    times: { alba: '07:30', mattina: '09:00', picco: '11:30', pomeriggio: '16:00', tramonto: '19:00', notte: '20:00' } }
+    times: defTimes() }
 ];
 
 // Preset EXTRA (sotto categoria): 8 fasce, Notte = luce lunare, Notte fonda = buio.
@@ -369,13 +370,14 @@ EXTRA_PRESETS.forEach(([group, rows]) => rows.forEach(([id, name, emoji, spec]) 
   PRESETS.push({ id, name, emoji, group, sel, times });
 }));
 
-// Tutti i preset: dopo il tramonto una sola notte, Moonlight sfumata alle 22:00 (o un'ora dopo il tramonto se tardi).
+// Tutti i preset: Moonlight sfumata un'ora dopo il tramonto, buio due ore dopo.
 PRESETS.forEach((p) => {
   if (!p.times.tramonto) return;
   ['sera', 'notturna', 'notte'].forEach((k) => { delete p.sel[k]; delete p.times[k]; });
-  const [h, m] = p.times.tramonto.split(':').map(Number), t = Math.max(22 * 60, h * 60 + m + 60) % 1440;
-  p.sel.notte = 'moonlight-sfumata';
-  p.times.notte = String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0');
+  const [h, m] = p.times.tramonto.split(':').map(Number);
+  const hhmm = (t) => { t %= 1440; return String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0'); };
+  Object.assign(p.sel, { notturna: 'moonlight-sfumata', notte: 'spento' });
+  Object.assign(p.times, { notturna: hhmm(h * 60 + m + 60), notte: hhmm(h * 60 + m + 180) });
 });
 
 // Giornata tropicale casuale (ciclo convettivo): il dado gira QUI, alla generazione; il
