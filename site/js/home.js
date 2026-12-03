@@ -5,7 +5,7 @@
   let statusLoading = false;
   let wledLoading = false;
   let wledSaving = false;
-  const channels = ['amber', 'blue', 'white', 'power'];
+  const channels = ['amber', 'blue', 'white'];
   const numeric = value => value !== null && value !== undefined && value !== '' && Number.isFinite(Number(value));
   const percent = value => numeric(value) ? Math.max(0, Math.min(100, Number(value))) : null;
   const esc = value => String(value == null ? '' : value).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -37,9 +37,8 @@
       const value = data.color ? percent(data.color[key]) : null;
       byId('color-' + channel + '-preview').textContent = value === null ? '—' : value;
       byId('channel-' + channel + '-fill').style.width = (value || 0) + '%';
-      // luce vista = canale x potenza, in scala percettiva (radice): anche il 5% si vede, il 100% non satura
-      const power = data.color ? (percent(data.color.Power) || 0) / 100 : 0;
-      if (channel !== 'power') byId('light-instrument').style.setProperty('--' + channel + '-level', data.lampOff ? 0 : Math.sqrt((value || 0) / 100 * power).toFixed(3));
+      // scala percettiva (radice): anche il 5% si vede, il 100% non satura
+      byId('light-instrument').style.setProperty('--' + channel + '-level', data.lampOff ? 0 : Math.sqrt((value || 0) / 100).toFixed(3));
     });
     byId('home-update-status').textContent = !available ? 'Verifica la connessione nelle impostazioni, poi aggiorna.' : !complete ? 'Alcune letture non sono disponibili. Riprova con Aggiorna.' : 'Aggiornato alle ' + new Date().toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
   }

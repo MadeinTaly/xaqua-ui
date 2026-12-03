@@ -7,8 +7,8 @@
   if (!TYPES.length || !dlg) { if (opener) opener.hidden = true; return; }
 
   function rgbOf(c) {
-    var f = (c.Power !== undefined ? c.Power : 100) / 100, a = (c.Amber || 0) / 100, b = (c.Blue || 0) / 100, w = (c.White || 0) / 100;
-    return 'rgb(' + Math.round(a * 200 * f) + ',' + Math.round(w * 150 * f + a * 50 * f) + ',' + Math.round(b * 255 * f + w * 100 * f) + ')';
+    var a = (c.Amber || 0) / 100, b = (c.Blue || 0) / 100, w = (c.White || 0) / 100;
+    return 'rgb(' + Math.round(a * 200) + ',' + Math.round(w * 150 + a * 50) + ',' + Math.round(b * 255 + w * 100) + ')';
   }
   function tile(t) {
     var b = document.createElement('button');
@@ -40,10 +40,9 @@
     var b = e.target.closest('button[data-id]'); if (!b) return;
     var t = TYPES.filter(function (x) { return x.id === b.dataset.id; })[0], c = t.color || {};
     $('slider-amber').value = c.Amber || 0; $('slider-blue').value = c.Blue || 0; $('slider-white').value = c.White || 0;
-    $('slider-power').value = c.Power !== undefined ? c.Power : 100;
     window.updatePreview();
     loaded.textContent = 'Caricato: ' + t.label + ' · premi Applica';
     dlg.close();
   });
-  ['amber', 'blue', 'white', 'power'].forEach(function (k) { $('slider-' + k).addEventListener('input', function () { loaded.textContent = ''; }); });
+  ['amber', 'blue', 'white'].forEach(function (k) { $('slider-' + k).addEventListener('input', function () { loaded.textContent = ''; }); });
 })();

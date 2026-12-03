@@ -93,7 +93,6 @@
 .slider-amber { accent-color: #b57520; }
 .slider-blue { accent-color: #3f8cbb; }
 .slider-white { accent-color: #789286; }
-.slider-power { accent-color: #328466; }
 .app-shell input[type="range"] { height: 6px; cursor: pointer; }
 @media (min-width: 1024px) {
   .app-sidebar { position: fixed; top: 0; left: 0; bottom: 0; width: 15rem; display: flex; flex-direction: column; z-index: 30; background: var(--app-surface); border-right: 1px solid var(--app-border); }

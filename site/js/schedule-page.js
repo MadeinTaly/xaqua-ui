@@ -12,7 +12,7 @@
 
   var assetOf = function (id) { return ASSETS.filter(function (a) { return a.id === id; })[0]; };
   var toSlot = function (t, mid, id, label, values) { return { id: id, time: t, model: mid, label: label || undefined, values: values || undefined }; };
-  var KEYS = [['A', 'Ambra', '#f59e0b'], ['B', 'Blu', '#3b82f6'], ['W', 'Bianco', '#9ca3af'], ['P', 'Potenza', '#10b981']];
+  var KEYS = [['A', 'Ambra', '#f59e0b'], ['B', 'Blu', '#3b82f6'], ['W', 'Bianco', '#9ca3af']];
   var FIELDS = KEYS.map(function (k) {
     return { key: k[0], type: 'range', label: k[1], min: 0, max: 100, step: 1, unit: '%', default: 0, accent: k[2] };
   }).concat([{ key: 'F', type: 'toggle', label: 'Fade', default: true },
@@ -75,13 +75,13 @@
     if (!a || a.off || a.custom) return null;
     var c = a.color;
     var fd = a.fade;
-    return c ? { A: c.A, B: c.B, W: c.W, P: c.P, F: fd ? true : !a.hold, T: !!fd, I: fd ? fd.I : 0, O: fd ? fd.O : 0,
+    return c ? { A: c.A, B: c.B, W: c.W, F: fd ? true : !a.hold, T: !!fd, I: fd ? fd.I : 0, O: fd ? fd.O : 0,
       X: a.fx ? a.fx.name : '', XI: a.fx ? a.fx.intensity : 50, XS: a.fx ? a.fx.speed : 50 } : null;
   }
   function rgb(c) {
     if (!c) return '#1a1a1a';
-    var P = c.P / 100, am = c.A / 100, b = c.B / 100, w = c.W / 100;
-    var ch = function (v) { return Math.min(255, v * P) | 0; };
+    var am = c.A / 100, b = c.B / 100, w = c.W / 100;
+    var ch = function (v) { return Math.min(255, v) | 0; };
     return 'rgb(' + ch(am * 255 + w * 255) + ',' + ch(am * 150 + w * 255 + b * 60) + ',' + ch(b * 255 + w * 255) + ')';
   }
   // Anteprima: custom dal colore dello slot, gli altri dal colore fisso dell'asset.
@@ -97,7 +97,7 @@
     var ordered = ASSETS.filter(function (a) { return a.custom; }).concat(ASSETS.filter(function (a) { return !a.custom; }));
     return ordered.map(function (a) {
       var m = { id: a.id, label: a.label, icon: a.emoji, off: !!a.off, preview: previewCss };
-      if (!a.off) { m.fields = FIELDS; m.defaults = assetColor(a) || { A: 0, B: 100, W: 30, P: 60, F: true, T: false, I: 0, O: 0, X: '', XI: 50, XS: 50 }; }
+      if (!a.off) { m.fields = FIELDS; m.defaults = assetColor(a) || { A: 0, B: 60, W: 18, F: true, T: false, I: 0, O: 0, X: '', XI: 50, XS: 50 }; }
       if (a.group && !groupOf[a.group]) { groupOf[a.group] = a.id; m.classes = 'sm-grp'; }
       return m;
     });
@@ -184,7 +184,7 @@
     if (sameColor(v, assetColor(assetOf(s.model)))) return;
     queueMicrotask(function () { el.updateSlot(d.id, { model: 'custom', values: v }); });
   });
-  // ---- anteprima a curve (barra colore + Ambra/Blu/Bianco x potenza, cursore sull'ora) ----
+  // ---- anteprima a curve (barra colore + Ambra/Blu/Bianco, cursore sull'ora della lampada) ----
   // Solo dove la composizione gira nel browser (window.XA, interfaccia servita all'ESP).
   var curve = $('sm-curve');
   function colorAt(list, sec) {
@@ -196,13 +196,18 @@
       var e = (sec - (x.st + x.d) % 86400 + 86400) % 86400;
       if (e < since) { since = e; last = x; }
     });
-    if (!best) { var e = last ? last.t : { Amber: 0, Blue: 0, White: 0, Power: 0 }; return { Amber: e.Amber * e.Power / 100, Blue: e.Blue * e.Power / 100, White: e.White * e.Power / 100, Power: 100 }; }
-    // come il firmware: si interpola la luce effettiva (canale x potenza), niente gobbe
-    var k = bestOff / Math.min(best.d, 86400), c = { Power: 100 };
-    ['Amber', 'Blue', 'White'].forEach(function (n) { var f = best.f[n] * best.f.Power / 100, t = best.t[n] * best.t.Power / 100; c[n] = f + (t - f) * k; });
+    if (!best) return last ? last.t : { Amber: 0, Blue: 0, White: 0 };
+    var k = bestOff / Math.min(best.d, 86400), c = {};
+    ['Amber', 'Blue', 'White'].forEach(function (n) { c[n] = best.f[n] + (best.t[n] - best.f[n]) * k; });
     return c;
   }
-  function rgb(c) { var p = c.Power / 100; return 'rgb(' + Math.round((c.Amber * 2 + c.White * 1.6) * p) + ',' + Math.round((c.Amber * .7 + c.White * 1.9 + c.Blue * .3) * p) + ',' + Math.round((c.Blue * 2.4 + c.White * 1.5) * p) + ')'; }
+  function rgb(c) { return 'rgb(' + Math.round(c.Amber * 2 + c.White * 1.6) + ',' + Math.round(c.Amber * .7 + c.White * 1.9 + c.Blue * .3) + ',' + Math.round(c.Blue * 2.4 + c.White * 1.5) + ')'; }
+  // Ora della lampada (da /api/home) che avanza col clock locale; senza, quella del browser.
+  var lampClock = null;
+  function lampSec() {
+    if (lampClock) return (lampClock.sec + (Date.now() - lampClock.at) / 1000) % 86400;
+    var n = new Date(); return n.getHours() * 3600 + n.getMinutes() * 60 + n.getSeconds();
+  }
   var hoverX = null;
   function drawCurve() {
     if (!curve || !window.XA || !el.getValue) return;
@@ -222,11 +227,13 @@
     for (var x = 0; x < w; x++) { cols[x] = colorAt(list, x / w * 86400); g.fillStyle = rgb(cols[x]); g.fillRect(x, 0, 1, h * .32); }
     [['Amber', '#efc775'], ['Blue', '#73bdeb'], ['White', '#e8f4f0']].forEach(function (ch) {
       g.strokeStyle = ch[1]; g.lineWidth = 2 * dpr; g.beginPath();
-      for (var x = 0; x < w; x += 2) { var c = cols[x], y = h - 4 - (c[ch[0]] * c.Power / 100) / 100 * h * .6; x ? g.lineTo(x, y) : g.moveTo(x, y); }
+      for (var x = 0; x < w; x += 2) { var c = cols[x], y = h - 4 - c[ch[0]] / 100 * h * .6; x ? g.lineTo(x, y) : g.moveTo(x, y); }
       g.stroke();
     });
-    var n = new Date(), nx = (n.getHours() * 3600 + n.getMinutes() * 60) / 86400 * w;
+    var nx = lampSec() / 86400 * w;
     g.fillStyle = '#fff'; g.fillRect(nx, 0, 2 * dpr, h);
+    g.font = (11 * dpr) + 'px system-ui,sans-serif'; g.textAlign = nx > w - 30 * dpr ? 'right' : 'left';
+    g.fillText('ora', nx + (g.textAlign === 'left' ? 5 : -3) * dpr, 11 * dpr); g.textAlign = 'left';
     if (hoverX != null) {
       var hx = Math.max(0, Math.min(w - 1, Math.round(hoverX * dpr))), hc = cols[hx], min = Math.floor(hx / w * 1440);
       var label = String(Math.floor(min / 60)).padStart(2, '0') + ':' + String(min % 60).padStart(2, '0') +
@@ -289,6 +296,9 @@
   }).catch(function () {});
   // Orologio dalla cache del server (/api/home): ora dell'ESP, nessuna chiamata all'apertura.
   json('/api/home').then(function (d) {
-    if (d && d.time) el.syncClock(d.time);
+    if (!d || !d.time) return;
+    el.syncClock(d.time);
+    var m = /(\d{2}):(\d{2}):(\d{2})/.exec(d.time);
+    if (m) { lampClock = { sec: +m[1] * 3600 + +m[2] * 60 + +m[3], at: Date.now() }; redrawCurve(); }
   }).catch(function () {});
 })();

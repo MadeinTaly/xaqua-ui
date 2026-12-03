@@ -4,19 +4,19 @@ const defs = {
 'use strict';
 
 // Tabella colori dal CSV embedded nell'app originale (profilo "Barriera corallina intermedia")
-// Formato: { orario: { condizione: { Amber, Blue, White, Power } } }
+// Formato: { orario: { condizione: { A, B, W } (intensita' gia' inclusa nei canali) } }
 // Condizioni diurne: clear, cloudy, rainy
 // Condizioni notturne: moonless, crescent, half, full
 
 const SCHEDULE = {
-  sunrise:   { clear: {A:0,B:100,W:0,P:100},   cloudy: {A:0,B:100,W:0,P:80},    rainy: {A:0,B:100,W:0,P:60} },
-  morning:   { clear: {A:0,B:100,W:20,P:100},  cloudy: {A:0,B:100,W:20,P:80},   rainy: {A:0,B:100,W:20,P:60} },
-  day:       { clear: {A:100,B:100,W:80,P:100}, cloudy: {A:100,B:100,W:80,P:80}, rainy: {A:100,B:100,W:80,P:60} },
-  afternoon: { clear: {A:50,B:100,W:20,P:100},  cloudy: {A:50,B:100,W:20,P:80},  rainy: {A:50,B:100,W:20,P:60} },
-  sunset:    { clear: {A:10,B:50,W:5,P:100},    cloudy: {A:10,B:50,W:5,P:80},    rainy: {A:10,B:50,W:5,P:60} },
-  evening:   { clear: {A:10,B:50,W:0,P:50},     cloudy: {A:10,B:50,W:0,P:40},    rainy: {A:10,B:50,W:0,P:30} },
-  night:     { moonless: {A:0,B:0,W:0,P:1},  crescent: {A:0,B:2,W:0,P:80},  half: {A:0,B:4,W:0,P:80},  full: {A:0,B:8,W:0,P:80} },
-  latenight: { moonless: {A:0,B:0,W:0,P:0},  crescent: {A:0,B:100,W:0,P:4}, half: {A:0,B:70,W:70,P:4}, full: {A:0,B:100,W:100,P:4} }
+  sunrise:   { clear: {A:0,B:100,W:0},   cloudy: {A:0,B:80,W:0},    rainy: {A:0,B:60,W:0} },
+  morning:   { clear: {A:0,B:100,W:20},  cloudy: {A:0,B:80,W:16},   rainy: {A:0,B:60,W:12} },
+  day:       { clear: {A:100,B:100,W:80}, cloudy: {A:80,B:80,W:64}, rainy: {A:60,B:60,W:48} },
+  afternoon: { clear: {A:50,B:100,W:20},  cloudy: {A:40,B:80,W:16},  rainy: {A:30,B:60,W:12} },
+  sunset:    { clear: {A:10,B:50,W:5},    cloudy: {A:8,B:40,W:4},    rainy: {A:6,B:30,W:3} },
+  evening:   { clear: {A:5,B:25,W:0},     cloudy: {A:4,B:20,W:0},    rainy: {A:3,B:15,W:0} },
+  night:     { moonless: {A:0,B:0,W:0},  crescent: {A:0,B:2,W:0},  half: {A:0,B:3,W:0},  full: {A:0,B:6,W:0} },
+  latenight: { moonless: {A:0,B:0,W:0},  crescent: {A:0,B:4,W:0}, half: {A:0,B:3,W:3}, full: {A:0,B:4,W:4} }
 };
 
 module.exports = { SCHEDULE };
@@ -50,7 +50,7 @@ function bandForTime(hhmm) {
 }
 
 /**
- * Converte slot [{key, time, Amber, Blue, White, Power}] → ColorTransitionList (formato legacy dell'ESP)
+ * Converte slot [{key, time, Amber, Blue, White}] → ColorTransitionList (formato legacy dell'ESP)
  * Gli slot vengono ordinati cronologicamente. L'ultimo slot ciclicamente punta al primo.
  */
 function slotsToSchedule(slots) {
@@ -69,8 +69,8 @@ function slotsToSchedule(slots) {
     let deltaSec = ((nh * 60 + nm) - (sh * 60 + sm)) * 60;
     if (deltaSec <= 0) deltaSec += 86400;
     list.push({
-      From: { Amber: s.Amber, Blue: s.Blue, White: s.White, Power: s.Power },
-      To:   { Amber: next.Amber, Blue: next.Blue, White: next.White, Power: next.Power },
+      From: { Amber: s.Amber, Blue: s.Blue, White: s.White },
+      To:   { Amber: next.Amber, Blue: next.Blue, White: next.White },
       DeltaSeconds: deltaSec,
       Time: '2015/12/01 - ' + s.time + ':01'
     });
@@ -142,7 +142,7 @@ module.exports = { calculateMoonPhase, calculateMoonAge, moonPhaseToWeatherColum
  *
  * @param {Array} colorTransitionList - array di {From, To, DeltaSeconds, Time}
  * @param {number} daySec - secondi dalla mezzanotte (0–86399)
- * @returns {object|null} - {Amber, Blue, White, Power} interpolati, o null se lista vuota
+ * @returns {object|null} - {Amber, Blue, White} interpolati, o null se lista vuota
  */
 function expectedAt(colorTransitionList, daySec) {
   if (!colorTransitionList || !colorTransitionList.length) {
@@ -152,80 +152,35 @@ function expectedAt(colorTransitionList, daySec) {
   // Normalizza daySec nel range [0, 86400)
   daySec = ((daySec % 86400) + 86400) % 86400;
 
-  // Converti i Time "HH:MM:SS" in secondi dalla mezzanotte
-  const transitions = colorTransitionList.map((ct) => {
-    const m = ct.Time && ct.Time.match(/(\d{2}):(\d{2}):(\d{2})/);
-    if (!m) return null;
-    const h = parseInt(m[1], 10);
-    const min = parseInt(m[2], 10);
-    const sec = parseInt(m[3], 10);
-    const startSec = h * 3600 + min * 60 + sec;
-    return {
-      startSec,
-      From: ct.From,
-      To: ct.To,
-      DeltaSeconds: ct.DeltaSeconds
-    };
-  }).filter(t => t !== null);
+  // Time "HH:MM:SS" o "date - HH:MM:SS"
+  const steps = [];
+  for (const ct of colorTransitionList) {
+    const m = ct.Time && String(ct.Time).match(/(\d{1,2}):(\d{2})(?::(\d{2}))?\s*$/);
+    if (!m) continue;
+    steps.push({
+      st: +m[1] * 3600 + +m[2] * 60 + +(m[3] || 0),
+      d: ct.DeltaSeconds,
+      f: ct.From,
+      t: ct.To
+    });
+  }
+  if (!steps.length) return null;
 
-  if (!transitions.length) {
-    return null;
+  // Come scheduleAt del firmware: step attivo piu' recente; altrimenti To dell'ultimo step finito
+  let best = null, bestOff = Infinity, last = null, since = Infinity;
+  for (const x of steps) {
+    const off = (daySec - x.st + 86400) % 86400;
+    if (x.d && (off < x.d || x.d >= 86400) && off < bestOff) { best = x; bestOff = off; }
+    const e = (daySec - (x.st + x.d) % 86400 + 86400) % 86400;
+    if (e < since) { since = e; last = x; }
   }
 
-  // Trova la transizione attiva: quella il cui startSec <= daySec < startSec + DeltaSeconds
-  let active = null;
-  let isWrap = false;
-  for (const t of transitions) {
-    const endSec = t.startSec + t.DeltaSeconds;
-    // Gestisci wrap-around (es. dall'ultimo step di sera al primo di mattina)
-    if (endSec > 86400) {
-      // Transizione che attraversa la mezzanotte
-      if (daySec >= t.startSec || daySec < (endSec % 86400)) {
-        active = t;
-        isWrap = true;
-        break;
-      }
-    } else {
-      // Transizione normale, senza wrap
-      if (daySec >= t.startSec && daySec < endSec) {
-        active = t;
-        isWrap = false;
-        break;
-      }
-    }
-  }
+  const round = (c) => ({ Amber: Math.round(c.Amber), Blue: Math.round(c.Blue), White: Math.round(c.White) });
+  if (!best) return round(last.t);
 
-  // Se non trovata, usa l'ultima come fallback (ore prima di sunrise)
-  if (!active) {
-    active = transitions[transitions.length - 1];
-    isWrap = false;
-  }
-
-  // Interpola linearmente
-  let elapsed;
-  if (isWrap) {
-    // Transizione che attraversa mezzanotte: elapsed = tempo da startSec all'ora attuale
-    // Se daySec < startSec, significa che siamo dopo mezzanotte, quindi aggiungi 86400
-    if (daySec < active.startSec) {
-      elapsed = (86400 - active.startSec) + daySec;
-    } else {
-      elapsed = daySec - active.startSec;
-    }
-  } else {
-    elapsed = daySec - active.startSec;
-  }
-  const fraction = Math.min(1, Math.max(0, elapsed / active.DeltaSeconds));
-
-  const interpolate = (from, to) => {
-    return Math.round(from + (to - from) * fraction);
-  };
-
-  return {
-    Amber: interpolate(active.From.Amber, active.To.Amber),
-    Blue: interpolate(active.From.Blue, active.To.Blue),
-    White: interpolate(active.From.White, active.To.White),
-    Power: interpolate(active.From.Power, active.To.Power)
-  };
+  const k = bestOff / Math.min(best.d, 86400);
+  const lerp = (n) => best.f[n] + (best.t[n] - best.f[n]) * k;
+  return round({ Amber: lerp('Amber'), Blue: lerp('Blue'), White: lerp('White') });
 }
 
 module.exports = { expectedAt };
@@ -303,59 +258,59 @@ ASSETS.push(
   { id: 'crescente',  label: 'Crescente',  emoji: '🌒', band: 'night', condition: 'crescent', hold: true },
   { id: 'mezzaluna',  label: 'Mezzaluna',  emoji: '🌓', band: 'night', condition: 'half',     hold: true },
   { id: 'plenilunio', label: 'Plenilunio', emoji: '🌕', band: 'night', condition: 'full',     hold: true },
-  // riga LateNight del CSV: luce lunare tenue (Power 4)
+  // riga LateNight del CSV: luce lunare tenue
   { id: 'fonda-crescente',  label: 'Notte fonda crescente',  emoji: '🌒✨', band: 'latenight', condition: 'crescent', hold: true },
   { id: 'fonda-mezzaluna',  label: 'Notte fonda mezzaluna',  emoji: '🌓✨', band: 'latenight', condition: 'half',     hold: true },
   { id: 'fonda-plenilunio', label: 'Notte fonda plenilunio', emoji: '🌕✨', band: 'latenight', condition: 'full',     hold: true },
   { id: 'spento',     label: 'Spento',     emoji: '⚫', off: true, hold: true }
 );
 
-// Asset EXTRA: colore fisso [A,B,W,P], raggruppati per categoria (divisore nel picker). `band` serve solo a experimental.adjustPhotoperiod (alba/notte).
+// Asset EXTRA: colore fisso [A,B,W], raggruppati per categoria (divisore nel picker). `band` serve solo a experimental.adjustPhotoperiod (alba/notte).
 const EXTRA = [
   ['Alba e aurora', 'sunrise', [
-    ['aurora-rosa', 'Aurora rosa', '🌸', 30, 60, 5, 30], ['alba-attinica', 'Alba attinica', '💙', 0, 100, 0, 40],
-    ['prima-luce', 'Prima luce', '🕯️', 5, 40, 0, 20], ['alba-dorata', 'Alba dorata', '🌄', 60, 70, 10, 60],
-    ['alba-nebbiosa', 'Alba nebbiosa', '🌫️', 10, 80, 20, 35], ['alba-tropicale', 'Alba tropicale', '🏝️', 20, 100, 15, 70]]],
+    ['aurora-rosa', 'Aurora rosa', '🌸', 9, 18, 2], ['alba-attinica', 'Alba attinica', '💙', 0, 40, 0],
+    ['prima-luce', 'Prima luce', '🕯️', 1, 8, 0], ['alba-dorata', 'Alba dorata', '🌄', 36, 42, 6],
+    ['alba-nebbiosa', 'Alba nebbiosa', '🌫️', 4, 28, 7], ['alba-tropicale', 'Alba tropicale', '🏝️', 14, 70, 11]]],
   ['Pieno giorno', 'day', [
-    ['zenit', 'Zenit tropicale', '🔆', 70, 100, 100, 100], ['laguna', 'Laguna turchese', '🏖️', 15, 100, 70, 85],
-    ['mezzogiorno-reef', 'Mezzogiorno reef', '🪸', 50, 100, 80, 90], ['cielo-terso', 'Cielo terso', '🩵', 30, 100, 90, 95],
-    ['giorno-velato', 'Giorno velato', '🌥️', 40, 100, 60, 65], ['luce-filtrata', 'Luce tra le mangrovie', '🌿', 60, 80, 40, 55],
-    ['acqua-profonda', 'Acqua profonda', '🐋', 5, 100, 30, 60], ['banco-sabbia', 'Banco di sabbia', '🐚', 50, 90, 100, 80]]],
+    ['zenit', 'Zenit tropicale', '🔆', 70, 100, 100], ['laguna', 'Laguna turchese', '🏖️', 13, 85, 60],
+    ['mezzogiorno-reef', 'Mezzogiorno reef', '🪸', 45, 90, 72], ['cielo-terso', 'Cielo terso', '🩵', 29, 95, 86],
+    ['giorno-velato', 'Giorno velato', '🌥️', 26, 65, 39], ['luce-filtrata', 'Luce tra le mangrovie', '🌿', 33, 44, 22],
+    ['acqua-profonda', 'Acqua profonda', '🐋', 3, 60, 18], ['banco-sabbia', 'Banco di sabbia', '🐚', 40, 72, 80]]],
   ['Meteo', 'day', [
-    ['temporale-lontano', 'Temporale lontano', '⛈️', 10, 100, 30, 35], ['acquazzone', 'Acquazzone', '🌦️', 20, 100, 50, 45],
-    ['foschia', 'Foschia', '🌁', 30, 90, 60, 40], ['nubi-sparse', 'Nubi sparse', '🌤️', 60, 100, 70, 80],
-    ['cielo-plumbeo', 'Cielo plumbeo', '☁️', 20, 100, 40, 30], ['dopo-pioggia', 'Dopo la pioggia', '🌈', 50, 100, 90, 90]]],
+    ['temporale-lontano', 'Temporale lontano', '⛈️', 4, 35, 11], ['acquazzone', 'Acquazzone', '🌦️', 9, 45, 23],
+    ['foschia', 'Foschia', '🌁', 12, 36, 24], ['nubi-sparse', 'Nubi sparse', '🌤️', 48, 80, 56],
+    ['cielo-plumbeo', 'Cielo plumbeo', '☁️', 6, 30, 12], ['dopo-pioggia', 'Dopo la pioggia', '🌈', 45, 90, 81]]],
   ['Tramonto e sera', 'sunset', [
-    ['ora-dorata', 'Ora dorata', '🟠', 100, 40, 20, 65], ['tramonto-fuoco', 'Tramonto di fuoco', '🔥', 100, 30, 5, 55],
-    ['crepuscolo-viola', 'Crepuscolo viola', '🟣', 40, 100, 0, 35], ['ora-blu', 'Ora blu', '🔷', 0, 80, 10, 30],
-    ['fluorescenza', 'Fluorescenza coralli', '🧬', 0, 100, 0, 20], ['sera-attinica', 'Sera attinica', '🌊', 0, 100, 5, 15],
-    ['ultimo-chiarore', 'Ultimo chiarore', '🌆', 10, 60, 0, 12], ['crepuscolo-marino', 'Crepuscolo marino', '⚓', 5, 70, 5, 20]]],
+    ['ora-dorata', 'Ora dorata', '🟠', 65, 26, 13], ['tramonto-fuoco', 'Tramonto di fuoco', '🔥', 55, 17, 3],
+    ['crepuscolo-viola', 'Crepuscolo viola', '🟣', 14, 35, 0], ['ora-blu', 'Ora blu', '🔷', 0, 24, 3],
+    ['fluorescenza', 'Fluorescenza coralli', '🧬', 0, 20, 0], ['sera-attinica', 'Sera attinica', '🌊', 0, 15, 1],
+    ['ultimo-chiarore', 'Ultimo chiarore', '🌆', 1, 7, 0], ['crepuscolo-marino', 'Crepuscolo marino', '⚓', 1, 14, 1]]],
   ['Notte', 'night', [
-    ['luna-blu', 'Chiaro di luna blu', '🌌', 0, 10, 2, 80], ['bioluminescenza', 'Bioluminescenza', '✨', 0, 4, 0, 80],
-    ['luna-argento', "Luna d'argento", '🌖', 0, 8, 6, 80], ['notte-stellata', 'Notte stellata', '⭐', 0, 3, 1, 80],
-    ['luna-calante', 'Luna calante', '🌘', 0, 5, 1, 80], ['notte-tropicale', 'Notte tropicale', '🌴', 0, 6, 0, 80],
-    ['luce-cortesia', 'Luce di cortesia', '🔦', 0, 100, 10, 6], ['notte-fluo', 'Notte fluorescente', '🔮', 0, 100, 0, 5],
-    ['moonlight', 'Moonlight', '🌙', 0, 60, 0, 5]]],
+    ['luna-blu', 'Chiaro di luna blu', '🌌', 0, 8, 2], ['bioluminescenza', 'Bioluminescenza', '✨', 0, 3, 0],
+    ['luna-argento', "Luna d'argento", '🌖', 0, 6, 5], ['notte-stellata', 'Notte stellata', '⭐', 0, 2, 1],
+    ['luna-calante', 'Luna calante', '🌘', 0, 4, 1], ['notte-tropicale', 'Notte tropicale', '🌴', 0, 5, 0],
+    ['luce-cortesia', 'Luce di cortesia', '🔦', 0, 6, 1], ['notte-fluo', 'Notte fluorescente', '🔮', 0, 5, 0],
+    ['moonlight', 'Moonlight', '🌙', 0, 3, 0]]],
   ['Speciali', 'day', [
-    ['solo-attinico', 'Solo attinico', '💠', 0, 100, 0, 100], ['sps-boost', 'Boost SPS', '💎', 30, 100, 100, 100],
-    ['lps-soft', 'LPS morbido', '🪼', 20, 100, 50, 60], ['vetrina', 'Vetrina', '🖼️', 60, 90, 100, 90],
-    ['luce-foto', 'Luce foto', '📷', 50, 70, 100, 100], ['manutenzione', 'Manutenzione', '🧽', 40, 40, 100, 70]]],
+    ['solo-attinico', 'Solo attinico', '💠', 0, 100, 0], ['sps-boost', 'Boost SPS', '💎', 30, 100, 100],
+    ['lps-soft', 'LPS morbido', '🪼', 12, 60, 30], ['vetrina', 'Vetrina', '🖼️', 54, 81, 90],
+    ['luce-foto', 'Luce foto', '📷', 50, 70, 100], ['manutenzione', 'Manutenzione', '🧽', 28, 28, 70]]],
   // Colore base fisso + effetto luminoso (ESP) ripetuto per tutta la durata dello slot: [.., {name, intensity, speed}].
   ['Effetti', 'day', [
-    ['fx-nuvole-lente', 'Nuvole lente', '☁️', 60, 100, 70, 80, { name: 'clouds', intensity: 45, speed: 20 }],
-    ['fx-nuvole-veloci', 'Nuvole veloci', '🌬️', 60, 100, 70, 80, { name: 'clouds', intensity: 50, speed: 85 }],
-    ['fx-pioggia', 'Pioggia', '🌧️', 20, 100, 50, 45, { name: 'rain', intensity: 50, speed: 50 }],
-    ['fx-fulmini', 'Fulmini', '⚡', 10, 100, 30, 35, { name: 'lightning', intensity: 50, speed: 50 }],
-    ['fx-temporale', 'Temporale', '⛈️', 10, 100, 20, 30, { name: 'storm', intensity: 60, speed: 50 }],
-    ['fx-riflessi', 'Riflessi', '〰️', 40, 100, 90, 90, { name: 'ripple', intensity: 35, speed: 50 }],
-    ['fx-nebbia', 'Nebbia', '🌫️', 30, 90, 60, 40, { name: 'fog', intensity: 40, speed: 30 }]]]
+    ['fx-nuvole-lente', 'Nuvole lente', '☁️', 48, 80, 56, { name: 'clouds', intensity: 45, speed: 20 }],
+    ['fx-nuvole-veloci', 'Nuvole veloci', '🌬️', 48, 80, 56, { name: 'clouds', intensity: 50, speed: 85 }],
+    ['fx-pioggia', 'Pioggia', '🌧️', 9, 45, 23, { name: 'rain', intensity: 50, speed: 50 }],
+    ['fx-fulmini', 'Fulmini', '⚡', 4, 35, 11, { name: 'lightning', intensity: 50, speed: 50 }],
+    ['fx-temporale', 'Temporale', '⛈️', 3, 30, 6, { name: 'storm', intensity: 60, speed: 50 }],
+    ['fx-riflessi', 'Riflessi', '〰️', 36, 90, 81, { name: 'ripple', intensity: 35, speed: 50 }],
+    ['fx-nebbia', 'Nebbia', '🌫️', 12, 36, 24, { name: 'fog', intensity: 40, speed: 30 }]]]
 ];
-EXTRA.forEach(([group, band, rows]) => rows.forEach(([id, label, emoji, A, B, W, P, fx]) =>
-  ASSETS.push({ id, label, emoji, band, group, color: { A, B, W, P }, hold: band === 'night', ...(fx && { fx }) })));
+EXTRA.forEach(([group, band, rows]) => rows.forEach(([id, label, emoji, A, B, W, fx]) =>
+  ASSETS.push({ id, label, emoji, band, group, color: { A, B, W }, hold: band === 'night', ...(fx && { fx }) })));
 
 // Notte standard dei preset: Moonlight con fade temporizzato (entrata 30', uscita 30' = rampa d'alba).
 ASSETS.push({ id: 'moonlight-sfumata', label: 'Moonlight (sfumata)', emoji: '🌙', band: 'night', group: 'Notte',
-  color: { A: 0, B: 60, W: 0, P: 5 }, fade: { I: 30, O: 30 } });
+  color: { A: 0, B: 3, W: 0 }, fade: { I: 30, O: 30 } });
 
 // Slot ritoccato a mano: il colore sta nello slot (selection[i].color), non nell'asset.
 ASSETS.push({ id: 'custom', label: 'Custom', emoji: '🎨', band: 'day', custom: true });
@@ -447,7 +402,7 @@ function generateTropicalDay(variant = 'reef', now = new Date()) {
   };
 }
 
-const ZERO = { Amber: 0, Blue: 0, White: 0, Power: 0 };
+const ZERO = { Amber: 0, Blue: 0, White: 0 };
 
 function assetById(id) { return ASSETS.find(a => a.id === id) || null; }
 function clamp100(v) { return Math.max(0, Math.min(100, Math.round(v))); }
@@ -469,7 +424,9 @@ const pct = v => Math.max(0, Math.min(100, Math.round(Number(v) || 0)));
 const FX_NAMES = ['clouds', 'rain', 'lightning', 'storm', 'ripple', 'fog'];
 function cleanColor(c) {
   c = c && typeof c === 'object' ? c : {};
-  const out = { A: pct(c.A), B: pct(c.B), W: pct(c.W), P: pct(c.P) };
+  // Vecchi salvataggi con Power (P): intensita' fusa nei canali.
+  const k = c.P == null ? 1 : pct(c.P) / 100;
+  const out = { A: pct(c.A * k), B: pct(c.B * k), W: pct(c.W * k) };
   // F fade si/no (assente = tiene solo a fine giornata); T temporizzata: I/O minuti di rampa in entrata/uscita.
   if (typeof c.F === 'boolean') out.F = c.F;
   if (typeof c.T === 'boolean') out.T = c.T;
@@ -500,7 +457,7 @@ function resolveColor(asset, live = {}) {
   if (!asset || asset.off) return { ...ZERO };
   const cond = asset.dynamic && live[asset.dynamic];
   const c = cond ? SCHEDULE[asset.band][cond] : asset.color;
-  return c ? { Amber: c.A, Blue: c.B, White: c.W, Power: c.P } : { ...ZERO };
+  return c ? { Amber: c.A, Blue: c.B, White: c.W } : { ...ZERO };
 }
 
 /**
@@ -544,7 +501,7 @@ function pointsToSchedule(points) {
     if (p.explicit) return 0;
     return nxt.hold ? room : Math.min(DAWN_SEC, room);
   });
-  const c100 = (c) => ({ Amber: clamp100(c.Amber), Blue: clamp100(c.Blue), White: clamp100(c.White), Power: clamp100(c.Power) });
+  const c100 = (c) => ({ Amber: clamp100(c.Amber), Blue: clamp100(c.Blue), White: clamp100(c.White) });
   const list = [];
   const push = (start, len, from, to, fx) => {
     if (len <= 0) return;

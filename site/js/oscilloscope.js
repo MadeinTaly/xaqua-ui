@@ -1,6 +1,6 @@
 'use strict';
 // Oscilloscopio: visualizza live il colore della lampada vs il valore atteso dal schedule.
-// Poll ogni 15s, grafico canvas con ultimi ~40 campioni, serie in 4 canali.
+// Poll ogni 15s, grafico canvas con ultimi ~40 campioni, serie in 3 canali.
 
 (function () {
   function $(id) { return document.getElementById(id); }
@@ -10,8 +10,7 @@
   const CHANNEL_COLORS = {
     A: { real: '#d97706', exp: 'rgba(217, 119, 6, 0.4)' }, // amber
     B: { real: '#2563eb', exp: 'rgba(37, 99, 235, 0.4)' },  // blue
-    W: { real: '#6b7280', exp: 'rgba(107, 114, 128, 0.4)' }, // white
-    P: { real: '#dc2626', exp: 'rgba(220, 38, 38, 0.4)' }   // power (red)
+    W: { real: '#6b7280', exp: 'rgba(107, 114, 128, 0.4)' }  // white
   };
 
   let history = [];
@@ -88,7 +87,7 @@
     }
 
     // Disegna attesi prima (sotto), poi reali (sopra)
-    ['A', 'B', 'W', 'P'].forEach(ch => {
+    ['A', 'B', 'W'].forEach(ch => {
       drawSeries(ch, true);
       drawSeries(ch, false);
     });
@@ -100,8 +99,7 @@
     const legend = [
       { text: 'Amber reale', color: CHANNEL_COLORS.A.real },
       { text: 'Blue reale', color: CHANNEL_COLORS.B.real },
-      { text: 'White reale', color: CHANNEL_COLORS.W.real },
-      { text: 'Power reale', color: CHANNEL_COLORS.P.real }
+      { text: 'White reale', color: CHANNEL_COLORS.W.real }
     ];
     let lx = padding.left;
     legend.forEach((l, i) => {
@@ -136,15 +134,13 @@
     $('osc-am-real').textContent = sample.current.A;
     $('osc-bl-real').textContent = sample.current.B;
     $('osc-wh-real').textContent = sample.current.W;
-    $('osc-pw-real').textContent = sample.current.P;
 
     if (sample.expected) {
       $('osc-am-exp').textContent = sample.expected.A;
       $('osc-bl-exp').textContent = sample.expected.B;
       $('osc-wh-exp').textContent = sample.expected.W;
-      $('osc-pw-exp').textContent = sample.expected.P;
     } else {
-      $('osc-am-exp').textContent = $('osc-bl-exp').textContent = $('osc-wh-exp').textContent = $('osc-pw-exp').textContent = 'n/a';
+      $('osc-am-exp').textContent = $('osc-bl-exp').textContent = $('osc-wh-exp').textContent = 'n/a';
     }
 
     $('osc-count').textContent = history.length;
@@ -160,7 +156,7 @@
       const data = await r.json();
 
       if (!data.ok && data.error) {
-        history.push({ current: { A: 0, B: 0, W: 0, P: 0 }, expected: null, error: data.error });
+        history.push({ current: { A: 0, B: 0, W: 0 }, expected: null, error: data.error });
       } else {
         history.push({
           lampTime: data.lampTime,

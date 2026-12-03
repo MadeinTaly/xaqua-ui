@@ -16,15 +16,15 @@
       root.style.setProperty('--water-strength', '0');
       return;
     }
-    const a = level(color.Amber), b = level(color.Blue), w = level(color.White), p = level(color.Power);
+    const a = level(color.Amber), b = level(color.Blue), w = level(color.White);
     const rgb = [a * 255 + w * 255, a * 150 + w * 255 + b * 60, b * 255 + w * 255];
     const peak = Math.max(...rgb, 1);
     root.style.setProperty('--water-color', rgb.map(value => Math.round(value / peak * 255)).join(' '));
-    root.style.setProperty('--water-strength', String(Math.min(1, Math.max(a, b, w) * p)));
+    root.style.setProperty('--water-strength', String(Math.min(1, Math.max(a, b, w))));
   }
 
   function accept(data) {
-    if (data && ['Amber', 'Blue', 'White', 'Power'].every(key => valid(data[key]))) {
+    if (data && ['Amber', 'Blue', 'White'].every(key => valid(data[key]))) {
       color = data;
       lastRead = Date.now();
       paint();
