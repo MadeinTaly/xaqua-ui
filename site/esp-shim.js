@@ -188,9 +188,18 @@
       }
       if (is('POST', '/api/effect/stop')) { await send('POST', '/api/effect/stop', {}); return { ok: true }; }
       if (is('POST', '/api/fan')) {
-        const min = Number(body.min);
-        if (!Number.isInteger(min) || min < 0 || min > 100) throw new HttpError(400, 'minimo ventola non valido (0-100)');
-        return send('POST', '/api/fan', { min });
+        const out = {};
+        if (body.mode !== undefined) {
+          if (body.mode !== 'auto' && body.mode !== 'margin') throw new HttpError(400, 'modo ventola non valido (auto|margin)');
+          out.mode = body.mode;
+        }
+        if (body.margin !== undefined) {
+          const m = Number(body.margin);
+          if (!Number.isInteger(m) || m < 0 || m > 60) throw new HttpError(400, 'margine ventola non valido (0-60)');
+          out.margin = m;
+        }
+        if (!Object.keys(out).length) throw new HttpError(400, 'serve mode e/o margin');
+        return send('POST', '/api/fan', out);
       }
       if (is('POST', '/api/thermal/unlock')) return send('POST', '/api/thermal/unlock', {});
       if (is('GET', '/api/power')) return { lampOff: lampOffOf(await getState()) };

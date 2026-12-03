@@ -110,7 +110,8 @@
   var assetMatching = function (v) {
     return ASSETS.filter(function (a) { return !a.custom && !a.off && !a.dynamic && sameColor(v, assetColor(a)); })[0];
   };
-  var styles = '.sm-divider{grid-column:1/-1;margin-top:.8rem;padding-bottom:.25rem;border-bottom:1px solid currentColor;' +
+  var styles = ':host{--dr-tint-opacity:1}.dr-slot{color:var(--dr-slot-ink,inherit)}' +
+    '.sm-divider{grid-column:1/-1;margin-top:.8rem;padding-bottom:.25rem;border-bottom:1px solid currentColor;' +
     'opacity:.65;font-size:.75rem;font-weight:600}' +
     '.sm-fade{display:flex;align-items:center;gap:.7rem;min-height:2.5rem}.sm-fade-sub{padding-left:1.4rem}' +
     '.sm-fade input[type=checkbox]{width:1.5rem;height:1.5rem;margin:0;flex:none;accent-color:#10b981}' +

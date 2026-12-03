@@ -191,13 +191,20 @@
   <!-- Ventola e raffreddamento -->
   <div class="card mb-6">
     <h2 class="font-semibold mb-4">Ventola e raffreddamento</h2>
-    <div class="flex items-end gap-3 mb-6">
+    <div class="flex flex-wrap items-end gap-3 mb-2">
       <div>
-        <label class="label" for="fan-min">Minimo ventola (%)</label>
-        <input type="number" id="fan-min" class="input w-28" min="0" max="100" step="1">
+        <label class="label" for="fan-mode">Modo ventola</label>
+        <select id="fan-mode" class="input w-40" onchange="saveFan()">
+          <option value="auto">Auto</option>
+          <option value="margin">Margine</option>
+        </select>
       </div>
-      <button onclick="saveFanMin()" class="btn-secondary" id="btn-fan-min">Imposta</button>
+      <div id="fan-margin-box" class="hidden">
+        <label class="label" for="fan-margin">Margine sopra il minimo (<span id="fan-margin-val">0</span>%)</label>
+        <input type="range" id="fan-margin" class="w-48" min="0" max="60" step="5" oninput="setText('fan-margin-val', this.value)" onchange="saveFan()">
+      </div>
     </div>
+    <div class="text-xs text-gray-500 mb-6" id="fan-need">--</div>
     <div class="grid grid-cols-2 gap-6">
       <div>
         <label class="label">Taratura</label>
@@ -315,11 +322,16 @@ function renderStatus(data) {
   setText('stat-fan-rpm', 'Ventola · ' + fmtNum(st.FanSpeed, 0, ' rpm'));
   setText('stat-time', data.time || '--');
 
-  const minEl = document.getElementById('fan-min');
-  if (typeof fan.min === 'number' && document.activeElement !== minEl) minEl.value = fan.min;
+  const modeEl = document.getElementById('fan-mode'), marginEl = document.getElementById('fan-margin');
+  if (fan.mode && document.activeElement !== modeEl) modeEl.value = fan.mode;
+  if (typeof fan.margin === 'number' && document.activeElement !== marginEl) { marginEl.value = fan.margin; setText('fan-margin-val', fan.margin); }
+  document.getElementById('fan-margin-box').classList.toggle('hidden', modeEl.value !== 'margin');
+  setText('fan-need', typeof fan.need === 'number'
+    ? 'Minimo calcolato ' + fan.need + '% · in uso ' + (typeof st.FanPct === 'number' ? st.FanPct + '%' : '--') + (typeof fan.forced === 'number' ? ' · forzato ' + fan.forced + '% (taratura)' : '') + (fan.mode === 'auto' ? ' · in Auto la ventola si ferma quando non serve' : '')
+    : '--');
   setText('cool-state', cool.calibrated ? 'Tarato' : 'Da tarare');
   setText('cool-quality', cool.quality >= 0 ? cool.quality + '%' : '--');
-  setText('cool-k', (cool.k || []).map(v => fmtNum(v, 2)).join(' · ') || '--');
+  setText('cool-k', Object.entries(cool.k || {}).filter(([, v]) => v !== null).map(([lv, v]) => lv + '%: ' + fmtNum(v, 1)).join(' · ') || '--');
   setText('cool-amb', fmtNum(cool.t_amb, 1, ' °C'));
 
   const stateEl = document.getElementById('thermal-state');
@@ -348,17 +360,14 @@ async function postJson(url, body) {
   return d;
 }
 
-async function saveFanMin() {
-  const value = document.getElementById('fan-min').value;
-  if (value === '') return;
-  const btn = document.getElementById('btn-fan-min');
-  btn.disabled = true;
+async function saveFan() {
+  const mode = document.getElementById('fan-mode').value;
+  document.getElementById('fan-margin-box').classList.toggle('hidden', mode !== 'margin');
   try {
-    await postJson('/api/fan', { min: Number(value) });
-    showToast('Minimo ventola impostato', 'success');
+    await postJson('/api/fan', { mode, margin: Number(document.getElementById('fan-margin').value) });
+    showToast('Ventola impostata', 'success');
     await loadLampInfo(true);
   } catch(e) { showToast('Errore: ' + e.message, 'error'); }
-  finally { btn.disabled = false; }
 }
 
 async function unlockThermal() {
