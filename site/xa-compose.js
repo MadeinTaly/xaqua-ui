@@ -239,32 +239,16 @@ const FASCE = [
 ];
 
 // --- Asset: id -> cella FISSA della tabella { band, condition } (righe/colonne del CSV dell'app) ---
-// hold: notte/spento non rampa verso il giorno (buio tenuto fino allo slot successivo).
+// Solo i tipi dei 6 preset (sereno e nuvoloso). hold: spento tiene il buio fino allo slot dopo.
 const DAY_ASSETS = [
   ['alba', 'sunrise', 'Alba', '🌅'], ['mattina', 'morning', 'Mattina', '🌤️'], ['picco', 'day', 'Picco', '☀️'],
-  ['pomeriggio', 'afternoon', 'Pomeriggio', '🌞'], ['tramonto', 'sunset', 'Tramonto', '🌇'], ['sera', 'evening', 'Sera', '🌆']
+  ['pomeriggio', 'afternoon', 'Pomeriggio', '🌞'], ['tramonto', 'sunset', 'Tramonto', '🌇']
 ];
-const WEATHER = [['', 'clear', '', ''], ['-nuvoloso', 'cloudy', ' nuvoloso', '⛅'], ['-piovoso', 'rainy', ' piovoso', '🌧️']];
+const WEATHER = [['', 'clear', '', ''], ['-nuvoloso', 'cloudy', ' nuvoloso', '⛅']];
 const ASSETS = [];
 DAY_ASSETS.forEach(([id, band, label, emoji]) => WEATHER.forEach(([sfx, condition, lsfx, esfx]) =>
   ASSETS.push({ id: id + sfx, label: label + lsfx, emoji: emoji + esfx, band, condition })));
-// Asset DINAMICI: stessa riga della tabella, colonna decisa al momento dell'invio (meteo
-// corrente / fase lunare di oggi). `condition` = fallback e anteprima. Una giornata che li
-// contiene viene ricomposta e reinviata UNA volta al giorno (scheduler.runMaintenanceTick).
-DAY_ASSETS.forEach(([id, band, label, emoji]) =>
-  ASSETS.push({ id: id + '-meteo', label: label + ' meteo reale', emoji: emoji + '📡', band, condition: 'clear', dynamic: 'weather' }));
-ASSETS.push(
-  { id: 'luna', label: 'Luna reale', emoji: '🌙', band: 'night', condition: 'moonless', hold: true, dynamic: 'moon' },
-  { id: 'novilunio',  label: 'Novilunio',  emoji: '🌑', band: 'night', condition: 'moonless', hold: true },
-  { id: 'crescente',  label: 'Crescente',  emoji: '🌒', band: 'night', condition: 'crescent', hold: true },
-  { id: 'mezzaluna',  label: 'Mezzaluna',  emoji: '🌓', band: 'night', condition: 'half',     hold: true },
-  { id: 'plenilunio', label: 'Plenilunio', emoji: '🌕', band: 'night', condition: 'full',     hold: true },
-  // riga LateNight del CSV: luce lunare tenue
-  { id: 'fonda-crescente',  label: 'Notte fonda crescente',  emoji: '🌒✨', band: 'latenight', condition: 'crescent', hold: true },
-  { id: 'fonda-mezzaluna',  label: 'Notte fonda mezzaluna',  emoji: '🌓✨', band: 'latenight', condition: 'half',     hold: true },
-  { id: 'fonda-plenilunio', label: 'Notte fonda plenilunio', emoji: '🌕✨', band: 'latenight', condition: 'full',     hold: true },
-  { id: 'spento',     label: 'Spento',     emoji: '⚫', off: true, hold: true }
-);
+ASSETS.push({ id: 'spento', label: 'Spento', emoji: '⚫', off: true, hold: true });
 
 // Asset EXTRA: solo gli effetti, colore fisso [A,B,W] + effetto ESP (gruppo = divisore nel picker).
 const EXTRA = [
@@ -324,47 +308,19 @@ PRESETS.forEach((p) => {
   p.times.notte = '20:00';
 });
 
-// Giornata tropicale casuale (ciclo convettivo): il dado gira QUI, alla generazione; il
-// risultato è una normale lista di asset fissi. La notte prende la fase lunare di oggi.
-// Reef: 55% acquazzone pomeridiano. Atoll: 40% rovescio all'alba. Jitter ±20', snap 5'.
-const MOON_ASSET = { moonless: 'novilunio', crescent: 'crescente', half: 'mezzaluna', full: 'plenilunio' };
-function generateTropicalDay(variant = 'reef', now = new Date()) {
-  const { calculateMoonPhase, moonPhaseToWeatherColumn } = require('./moonHelper');
-  const snap = (h, m, fwdOnly) => {
-    const off = fwdOnly ? Math.floor(Math.random() * 20) : Math.floor((Math.random() - 0.5) * 40);
-    const t = Math.round((h * 60 + m + off) / 5) * 5;
-    return `${String(Math.floor(t / 60) % 24).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`;
-  };
-  const atoll = variant === 'atoll';
-  const rainy = Math.random() < (atoll ? 0.40 : 0.55);
-  const sel = { alba: 'alba', mattina: 'mattina', picco: 'picco', pomeriggio: 'pomeriggio', tramonto: 'tramonto',
-    notte: MOON_ASSET[moonPhaseToWeatherColumn(calculateMoonPhase(now))] || 'novilunio' };
-  if (rainy && atoll) Object.assign(sel, { alba: 'alba-piovoso', mattina: 'mattina-nuvoloso' });
-  if (rainy && !atoll) Object.assign(sel, { picco: 'picco-nuvoloso', pomeriggio: 'pomeriggio-piovoso' });
-  const times = { alba: snap(7, 30), mattina: snap(9, 0), picco: snap(12, 30), pomeriggio: snap(16, 30), tramonto: snap(19, 0), notte: snap(22, 0, true) };
-  return {
-    selection: Object.keys(sel).map(k => ({ fascia: k, modelId: sel[k], time: times[k] })),
-    label: `${rainy ? 'Piovosa' : 'Soleggiata'} ${atoll ? '(Atollo)' : '(Barriera)'}`
-  };
-}
-
 const ZERO = { Amber: 0, Blue: 0, White: 0 };
 
 function assetById(id) { return ASSETS.find(a => a.id === id) || null; }
 function clamp100(v) { return Math.max(0, Math.min(100, Math.round(v))); }
 
-// Selezioni salvate col vecchio modello (sereno/nuvoloso/off/auto/effetti, colore dedotto
-// dall'ORA): convertite nell'asset che davano a quell'ora, cosi' nulla cambia colore.
-const LEGACY_COND = { nuvoloso: '-nuvoloso', piovoso: '-piovoso', acquazzone: '-piovoso' };
-const LEGACY_NIGHT = { mezzaluna: 'mezzaluna', plenilunio: 'plenilunio', stellata: 'mezzaluna' };
-const BAND_ASSET = { sunrise: 'alba', morning: 'mattina', day: 'picco', afternoon: 'pomeriggio', sunset: 'tramonto', evening: 'sera' };
+// Tipi tolti (vecchi salvataggi): il tipo base della fascia oraria, Moonlight di notte.
+const BAND_ASSET = { sunrise: 'alba', morning: 'mattina', day: 'picco', afternoon: 'pomeriggio', sunset: 'tramonto', evening: 'tramonto' };
 function normalizeModelId(modelId, time) {
   if (assetById(modelId)) return modelId;
   if (modelId === 'off') return 'spento';
   const band = bandForTime(time);
-  if (band === 'night') return LEGACY_NIGHT[modelId] || 'novilunio';
-  if (band === 'latenight') return LEGACY_NIGHT[modelId] ? 'fonda-' + LEGACY_NIGHT[modelId] : 'spento';
-  return (BAND_ASSET[band] || 'picco') + (LEGACY_COND[modelId] || '');
+  if (band === 'night' || band === 'latenight') return 'moonlight-sfumata';
+  return (BAND_ASSET[band] || 'picco') + (/nuvol|piov|acquazz/.test(String(modelId)) ? '-nuvoloso' : '');
 }
 const pct = v => Math.max(0, Math.min(100, Math.round(Number(v) || 0)));
 const FX_NAMES = ['clouds', 'rain', 'lightning', 'storm', 'ripple', 'fog'];
@@ -498,7 +454,7 @@ function defaultSelection() {
 
 module.exports = {
   FASCE, ASSETS, PRESETS,
-  resolveColor, composeSchedule, defaultSelection, normalizeSelection, generateTropicalDay,
+  resolveColor, composeSchedule, defaultSelection, normalizeSelection,
   assetById, dynamicKinds, liveConditions
 };
 

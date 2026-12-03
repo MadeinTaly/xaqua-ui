@@ -142,8 +142,6 @@
   var toSelection = function () { return el.getValue().map(function (s) { return { fascia: s.id, modelId: s.model, time: s.time, color: customColor(s) }; }); };
   var presetSlots = function (p) { return function () { return (SM.fasce || []).filter(function (f) { return p.sel[f.key]; }).map(function (f) {
     return toSlot((p.times && p.times[f.key]) || f.defTime, p.sel[f.key], f.key, f.label); }); }; };
-  var tropical = function (variant) { return function () { return json('/api/schedule/tropical/' + variant).then(function (d) {
-    if (!d.ok || !Array.isArray(d.selection)) throw new Error(d.error || 'errore'); return selToSlots(d.selection); }); }; };
   var toDay = function (d) { return { id: d.id, name: d.name, slots: withFade(d.fasce.map(function (f, i) { return toSlot(f.time, f.modelId, 'd' + i, f.label, f.color); })) }; };
   var storage = {
     list: function () { return json('/api/schedule/daypresets').then(function (d) { return (d.presets || []).map(toDay); }); },
@@ -161,8 +159,6 @@
     messages: { nowLabel: 'Ora lampada', title: 'Il ritmo della luce', presetsLabel: 'Preset', daysLabel: 'Le mie giornate' },
     models: buildModels(), storage: storage,
     presets: (SM.presets || []).map(function (p) { return { id: p.id, label: p.name, icon: p.emoji, group: p.group || 'Base', slots: presetSlots(p) }; })
-      .concat([{ id: 'tropical-reef', label: 'Tropicale', icon: '🏝️', group: 'Base', slots: tropical('reef') },
-               { id: 'tropical-atoll', label: 'Atollo', icon: '🏖️', group: 'Base', slots: tropical('atoll') }])
   };
   el.config = cfg;
 

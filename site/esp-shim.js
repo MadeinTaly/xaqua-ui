@@ -218,10 +218,6 @@
         return { selection: XA.normalizeSelection(sel && sel.length ? sel : XA.defaultSelection()), lastApply: null };
       }
       if (is('POST', '/api/schedule/compose')) return compose(body);
-      if (method === 'GET' && p.startsWith('/api/schedule/tropical/')) {
-        const gen = XA.generateTropicalDay(p.endsWith('/atoll') ? 'atoll' : 'reef');
-        return { ok: true, selection: gen.selection, label: gen.label };
-      }
       if (is('GET', '/api/schedule/daypresets')) {
         const { days } = await loadDays();
         return { presets: days.map((d) => ({ ...d, fasce: XA.normalizeSelection(d.fasce) })) };
