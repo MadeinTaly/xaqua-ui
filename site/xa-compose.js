@@ -266,36 +266,8 @@ ASSETS.push(
   { id: 'spento',     label: 'Spento',     emoji: '⚫', off: true, hold: true }
 );
 
-// Asset EXTRA: colore fisso [A,B,W], raggruppati per categoria (divisore nel picker). `band` serve solo a experimental.adjustPhotoperiod (alba/notte).
+// Asset EXTRA: solo gli effetti, colore fisso [A,B,W] + effetto ESP (gruppo = divisore nel picker).
 const EXTRA = [
-  ['Alba e aurora', 'sunrise', [
-    ['aurora-rosa', 'Aurora rosa', '🌸', 9, 18, 2], ['alba-attinica', 'Alba attinica', '💙', 0, 40, 0],
-    ['prima-luce', 'Prima luce', '🕯️', 1, 8, 0], ['alba-dorata', 'Alba dorata', '🌄', 36, 42, 6],
-    ['alba-nebbiosa', 'Alba nebbiosa', '🌫️', 4, 28, 7], ['alba-tropicale', 'Alba tropicale', '🏝️', 14, 70, 11]]],
-  ['Pieno giorno', 'day', [
-    ['zenit', 'Zenit tropicale', '🔆', 70, 100, 100], ['laguna', 'Laguna turchese', '🏖️', 13, 85, 60],
-    ['mezzogiorno-reef', 'Mezzogiorno reef', '🪸', 45, 90, 72], ['cielo-terso', 'Cielo terso', '🩵', 29, 95, 86],
-    ['giorno-velato', 'Giorno velato', '🌥️', 26, 65, 39], ['luce-filtrata', 'Luce tra le mangrovie', '🌿', 33, 44, 22],
-    ['acqua-profonda', 'Acqua profonda', '🐋', 3, 60, 18], ['banco-sabbia', 'Banco di sabbia', '🐚', 40, 72, 80]]],
-  ['Meteo', 'day', [
-    ['temporale-lontano', 'Temporale lontano', '⛈️', 4, 35, 11], ['acquazzone', 'Acquazzone', '🌦️', 9, 45, 23],
-    ['foschia', 'Foschia', '🌁', 12, 36, 24], ['nubi-sparse', 'Nubi sparse', '🌤️', 48, 80, 56],
-    ['cielo-plumbeo', 'Cielo plumbeo', '☁️', 6, 30, 12], ['dopo-pioggia', 'Dopo la pioggia', '🌈', 45, 90, 81]]],
-  ['Tramonto e sera', 'sunset', [
-    ['ora-dorata', 'Ora dorata', '🟠', 65, 26, 13], ['tramonto-fuoco', 'Tramonto di fuoco', '🔥', 55, 17, 3],
-    ['crepuscolo-viola', 'Crepuscolo viola', '🟣', 14, 35, 0], ['ora-blu', 'Ora blu', '🔷', 0, 24, 3],
-    ['fluorescenza', 'Fluorescenza coralli', '🧬', 0, 20, 0], ['sera-attinica', 'Sera attinica', '🌊', 0, 15, 1],
-    ['ultimo-chiarore', 'Ultimo chiarore', '🌆', 1, 7, 0], ['crepuscolo-marino', 'Crepuscolo marino', '⚓', 1, 14, 1]]],
-  ['Notte', 'night', [
-    ['luna-blu', 'Chiaro di luna blu', '🌌', 0, 8, 2], ['bioluminescenza', 'Bioluminescenza', '✨', 0, 3, 0],
-    ['luna-argento', "Luna d'argento", '🌖', 0, 6, 5], ['notte-stellata', 'Notte stellata', '⭐', 0, 2, 1],
-    ['luna-calante', 'Luna calante', '🌘', 0, 4, 1], ['notte-tropicale', 'Notte tropicale', '🌴', 0, 5, 0],
-    ['luce-cortesia', 'Luce di cortesia', '🔦', 0, 6, 1], ['notte-fluo', 'Notte fluorescente', '🔮', 0, 5, 0],
-    ['moonlight', 'Moonlight', '🌙', 0, 3, 0]]],
-  ['Speciali', 'day', [
-    ['solo-attinico', 'Solo attinico', '💠', 0, 100, 0], ['sps-boost', 'Boost SPS', '💎', 30, 100, 100],
-    ['lps-soft', 'LPS morbido', '🪼', 12, 60, 30], ['vetrina', 'Vetrina', '🖼️', 54, 81, 90],
-    ['luce-foto', 'Luce foto', '📷', 50, 70, 100], ['manutenzione', 'Manutenzione', '🧽', 28, 28, 70]]],
   // Colore base fisso + effetto luminoso (ESP) ripetuto per tutta la durata dello slot: [.., {name, intensity, speed}].
   ['Effetti', 'day', [
     ['fx-nuvole-lente', 'Nuvole lente', '☁️', 48, 80, 56, { name: 'clouds', intensity: 45, speed: 20 }],
@@ -345,39 +317,11 @@ const PRESETS = [
     times: defTimes() }
 ];
 
-// Preset EXTRA (sotto categoria): 8 fasce, Notte = luce lunare, Notte fonda = buio.
-const FASCIA_KEYS = ['alba', 'mattina', 'picco', 'pomeriggio', 'tramonto', 'sera', 'notturna', 'notte'];
-const EXTRA_PRESETS = [
-  ['Barriera', [
-    ['reef-sps', 'Reef SPS intenso', '💎', 'aurora-rosa 08:00 alba-tropicale 09:00 sps-boost 11:00 mezzogiorno-reef 15:00 ora-dorata 18:30 fluorescenza 19:30 luna-blu 20:30 spento 23:00'],
-    ['reef-lps', 'Reef LPS morbido', '🪼', 'prima-luce 09:00 alba-attinica 10:00 lps-soft 12:00 giorno-velato 16:00 crepuscolo-viola 19:00 sera-attinica 20:00 bioluminescenza 21:00 spento 23:30'],
-    ['reef-misto', 'Reef misto', '🐠', 'alba-dorata 08:30 mattina 09:30 mezzogiorno-reef 11:30 pomeriggio 16:00 tramonto 19:00 ora-blu 20:00 luna-argento 21:30 spento 00:00']]],
-  ['Laguna e mangrovie', [
-    ['laguna', 'Laguna turchese', '🏖️', 'alba-tropicale 07:30 cielo-terso 09:00 laguna 11:30 banco-sabbia 15:00 tramonto-fuoco 18:30 crepuscolo-marino 19:30 notte-tropicale 21:00 spento 23:30'],
-    ['mangrovie', 'Mangrovie', '🌿', 'alba-nebbiosa 08:00 luce-filtrata 09:30 giorno-velato 12:00 luce-filtrata 15:30 ora-dorata 18:00 ultimo-chiarore 19:00 luna-calante 20:30 spento 23:00'],
-    ['parete-profonda', 'Parete profonda', '🐋', 'prima-luce 09:30 alba-attinica 10:30 acqua-profonda 11:30 crepuscolo-marino 16:00 ora-blu 18:00 sera-attinica 19:00 bioluminescenza 20:00 spento 22:00']]],
-  ['Meteo', [
-    ['temporale', 'Giornata di temporale', '⛈️', 'alba-nebbiosa 08:30 nubi-sparse 10:00 cielo-plumbeo 12:30 temporale-lontano 15:00 dopo-pioggia 17:30 crepuscolo-viola 19:00 notte-stellata 20:30 spento 23:00'],
-    ['nebbia', 'Mattina di nebbia', '🌫️', 'alba-nebbiosa 08:00 foschia 09:30 nubi-sparse 12:00 cielo-terso 15:00 ora-dorata 18:30 ora-blu 19:30 luna-argento 21:00 spento 23:30']]],
-  ['Notte e vista', [
-    ['serata-fluo', 'Serata fluorescente', '🧬', 'alba-attinica 10:00 alba-tropicale 11:00 mezzogiorno-reef 13:00 pomeriggio 17:00 crepuscolo-viola 19:00 fluorescenza 20:00 notte-fluo 22:00 spento 00:30'],
-    ['luna-piena', 'Notte di luna piena', '🌕', 'aurora-rosa 08:00 mattina 09:30 picco 12:00 pomeriggio 16:30 tramonto-fuoco 19:00 ultimo-chiarore 20:00 luna-argento 21:00 fonda-plenilunio 01:00'],
-    ['vetrina', 'Vetrina ospiti', '🖼️', 'alba-dorata 09:00 cielo-terso 10:00 mezzogiorno-reef 12:00 vetrina 17:00 ora-dorata 20:00 crepuscolo-viola 21:00 luce-cortesia 22:00 spento 00:00']]]
-];
-EXTRA_PRESETS.forEach(([group, rows]) => rows.forEach(([id, name, emoji, spec]) => {
-  const t = spec.split(' '), sel = {}, times = {};
-  FASCIA_KEYS.forEach((k, i) => { sel[k] = t[i * 2]; times[k] = t[i * 2 + 1]; });
-  PRESETS.push({ id, name, emoji, group, sel, times });
-}));
-
-// Tutti i preset: Moonlight sfumata un'ora dopo il tramonto, buio due ore dopo.
+// Tutti i preset: dopo il tramonto solo Moonlight sfumata, un'ora dopo, fino alla rampa d'alba.
 PRESETS.forEach((p) => {
-  if (!p.times.tramonto) return;
   ['sera', 'notturna', 'notte'].forEach((k) => { delete p.sel[k]; delete p.times[k]; });
-  const [h, m] = p.times.tramonto.split(':').map(Number);
-  const hhmm = (t) => { t %= 1440; return String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0'); };
-  Object.assign(p.sel, { notturna: 'moonlight-sfumata', notte: 'spento' });
-  Object.assign(p.times, { notturna: hhmm(h * 60 + m + 60), notte: hhmm(h * 60 + m + 180) });
+  p.sel.notte = 'moonlight-sfumata';
+  p.times.notte = '20:00';
 });
 
 // Giornata tropicale casuale (ciclo convettivo): il dado gira QUI, alla generazione; il
