@@ -307,7 +307,8 @@ const PRESETS = [
     times: defTimes() },
   { id: 'optimal', name: 'Optimal', emoji: '🎯',
     sel: { alba: 'optimal-alba', mattina: 'optimal-mattina', picco: 'optimal-picco', pomeriggio: 'optimal-pomeriggio', tramonto: 'tramonto' },
-    times: defTimes() }
+    // ~12 h di luce (08:30-20:30), 9 h utili, 5 h di picco: Acropora cresce di piu' con fotoperiodi lunghi, Stylophora soffre sotto le 8 h.
+    times: { ...defTimes(), alba: '09:00', mattina: '10:00', picco: '12:00' } }
 ];
 
 // Tutti i preset: dopo il tramonto solo Moonlight sfumata, un'ora dopo, fino alla rampa d'alba.
