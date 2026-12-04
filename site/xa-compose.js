@@ -260,14 +260,20 @@ const EXTRA = [
     ['fx-fulmini', 'Fulmini', '⚡', 4, 35, 11, { name: 'lightning', intensity: 50, speed: 50 }],
     ['fx-temporale', 'Temporale', '⛈️', 3, 30, 6, { name: 'storm', intensity: 60, speed: 50 }],
     ['fx-riflessi', 'Riflessi', '〰️', 36, 90, 81, { name: 'ripple', intensity: 35, speed: 50 }],
-    ['fx-nebbia', 'Nebbia', '🌫️', 12, 36, 24, { name: 'fog', intensity: 40, speed: 30 }]]]
+    ['fx-nebbia', 'Nebbia', '🌫️', 12, 36, 24, { name: 'fog', intensity: 40, speed: 30 }]]],
+  // Utopya: B = indaco 420 nm, il blu 450 nm utile alla fotosintesi viene dal bianco; ambra ~590 nm rende poco e scalda.
+  ['Optimal', 'day', [
+    ['optimal-alba', 'Optimal alba', '🌅', 0, 60, 20],
+    ['optimal-mattina', 'Optimal mattina', '🌤️', 10, 100, 50],
+    ['optimal-picco', 'Optimal picco', '☀️', 60, 100, 80],
+    ['optimal-pomeriggio', 'Optimal pomeriggio', '🌞', 30, 100, 50]]]
 ];
 EXTRA.forEach(([group, band, rows]) => rows.forEach(([id, label, emoji, A, B, W, fx]) =>
   ASSETS.push({ id, label, emoji, band, group, color: { A, B, W }, hold: band === 'night', ...(fx && { fx }) })));
 
 // Notte standard dei preset: Moonlight con fade temporizzato (entrata 30', uscita 30' = rampa d'alba).
 ASSETS.push({ id: 'moonlight-sfumata', label: 'Moonlight (sfumata)', emoji: '🌙', band: 'night', group: 'Notte',
-  color: { A: 0, B: 3, W: 0 }, fade: { I: 30, O: 30 } });
+  color: { A: 0, B: 1, W: 0 }, fade: { I: 30, O: 30 } });
 
 // Slot ritoccato a mano: il colore sta nello slot (selection[i].color), non nell'asset.
 ASSETS.push({ id: 'custom', label: 'Custom', emoji: '🎨', band: 'day', custom: true });
@@ -298,6 +304,9 @@ const PRESETS = [
     times: defTimes() },
   { id: 'molli', name: 'Coralli molli (bio)', emoji: '🐠',
     sel: { alba: 'alba', mattina: 'mattina', picco: 'picco', pomeriggio: 'pomeriggio', tramonto: 'tramonto', notte: 'spento' },
+    times: defTimes() },
+  { id: 'optimal', name: 'Optimal', emoji: '🎯',
+    sel: { alba: 'optimal-alba', mattina: 'optimal-mattina', picco: 'optimal-picco', pomeriggio: 'optimal-pomeriggio', tramonto: 'tramonto' },
     times: defTimes() }
 ];
 
