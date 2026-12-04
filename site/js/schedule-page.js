@@ -89,8 +89,8 @@
     out.textContent = pctTxt(Number(ctx.value) || 0);
     inp.oninput = function () { out.textContent = pctTxt(ctx.set(inp.value, false)); };
     inp.onchange = function () { out.textContent = pctTxt(ctx.set(inp.value, true)); };
-    window.fineRange(inp, btn, Number(ctx.value) || 0);
-    row.append(txt, inp, out, btn);
+    var fr = window.fineRange(inp, btn, Number(ctx.value) || 0);
+    row.append(txt, fr.box, out, btn);
     setTimeout(function () { syncFade(row); });
     return withHead(row, ctx.field.key);
   }
@@ -160,11 +160,12 @@
     '.sm-fade input[type=number]{width:5rem;height:2.3rem;font:inherit;text-align:end;padding:0 .4rem}' +
     '.sm-fade select{flex:1;min-width:0;height:2.3rem;font:inherit}.sm-fade input[type=range]{flex:1;min-width:0}' +
     '.sm-fade-X span:first-child,.sm-fade-XI span:first-child,.sm-fade-XS span:first-child{min-width:5.5rem}' +
-    '.sm-ch span:first-child{min-width:4rem}.sm-ch input{flex:1;min-width:0}.sm-ch span:nth-child(3){min-width:3.2rem;text-align:end}' +
+    '.sm-ch>span:first-child{min-width:4rem}.sm-ch input{flex:1;min-width:0}.sm-ch>span:nth-child(3){min-width:3.2rem;text-align:end}' +
     '.sm-head{display:flex;align-items:center;gap:.6rem;width:100%;margin:.4rem 0 .2rem;padding:.35rem 0;border:0;' +
     'border-bottom:1px solid rgb(255 255 255/.12);background:none;color:inherit;font:inherit;font-weight:600;cursor:pointer;text-align:start}' +
     '.sm-head::before{content:"▾";transition:transform .15s}.sm-head[aria-expanded=false]::before{transform:rotate(-90deg)}' +
     '.sm-sum{margin-inline-start:auto;font-weight:400;font-size:.8rem;opacity:.6}' +
+    '.fr{flex:1;min-width:0;display:flex;flex-direction:column}.fr input{width:100%;margin:0}.fr-ticks{height:7px;margin:2px 8px 0;opacity:.6;background:linear-gradient(90deg,currentColor 1px,transparent 1px) 0 0/calc((100% - 1px) / var(--n)) 100% repeat-x}.fr-scale{display:flex;justify-content:space-between;font-size:.7rem;opacity:.6;margin:1px 4px 0}' +
     '.sm-fine{flex:none;font:inherit;font-size:.7rem;padding:.15rem .4rem;border:1px solid currentColor;border-radius:.4rem;' +
     'background:none;color:inherit;opacity:.55;cursor:pointer}.sm-fine[aria-pressed=true]{opacity:1;background:#3b82f6;border-color:#3b82f6;color:#fff}';
   function addDividers(root) {
