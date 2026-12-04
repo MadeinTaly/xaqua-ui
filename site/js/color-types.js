@@ -39,7 +39,7 @@
   grid.addEventListener('click', function (e) {
     var b = e.target.closest('button[data-id]'); if (!b) return;
     var t = TYPES.filter(function (x) { return x.id === b.dataset.id; })[0], c = t.color || {};
-    $('slider-amber').value = c.Amber || 0; $('slider-blue').value = c.Blue || 0; $('slider-white').value = c.White || 0;
+    setSlider('amber', c.Amber); setSlider('blue', c.Blue); setSlider('white', c.White);
     window.updatePreview();
     loaded.textContent = 'Caricato: ' + t.label + ' · premi Applica';
     dlg.close();

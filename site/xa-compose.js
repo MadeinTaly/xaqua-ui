@@ -273,7 +273,10 @@ EXTRA.forEach(([group, band, rows]) => rows.forEach(([id, label, emoji, A, B, W,
 
 // Notte standard dei preset: Moonlight con fade temporizzato (entrata 30', uscita 30' = rampa d'alba).
 ASSETS.push({ id: 'moonlight-sfumata', label: 'Moonlight (sfumata)', emoji: '🌙', band: 'night', group: 'Notte',
-  color: { A: 0, B: 1, W: 0 }, fade: { I: 30, O: 30 } });
+  color: { A: 0, B: 0.3, W: 0 }, fade: { I: 30, O: 30 } });
+// Altre lune sfumate a intensità diverse (blu sotto l'1%).
+[0.2, 0.4, 0.6, 0.8, 1].forEach(B => ASSETS.push({ id: `moonlight-${String(B).replace('.', '')}`, label: `Moonlight ${String(B).replace('.', ',')}%`,
+  emoji: '🌙', band: 'night', group: 'Notte', color: { A: 0, B, W: 0 }, fade: { I: 30, O: 30 } }));
 
 // Slot ritoccato a mano: il colore sta nello slot (selection[i].color), non nell'asset.
 ASSETS.push({ id: 'custom', label: 'Custom', emoji: '🎨', band: 'day', custom: true });
@@ -321,7 +324,9 @@ PRESETS.forEach((p) => {
 const ZERO = { Amber: 0, Blue: 0, White: 0 };
 
 function assetById(id) { return ASSETS.find(a => a.id === id) || null; }
-function clamp100(v) { return Math.max(0, Math.min(100, Math.round(v))); }
+// Canali a 0.1: sotto l'1% serve per la luce lunare.
+const round1 = v => Math.round(v * 10) / 10;
+function clamp100(v) { return Math.max(0, Math.min(100, round1(v))); }
 
 // Tipi tolti (vecchi salvataggi): il tipo base della fascia oraria, Moonlight di notte.
 const BAND_ASSET = { sunrise: 'alba', morning: 'mattina', day: 'picco', afternoon: 'pomeriggio', sunset: 'tramonto', evening: 'tramonto' };
@@ -338,7 +343,8 @@ function cleanColor(c) {
   c = c && typeof c === 'object' ? c : {};
   // Vecchi salvataggi con Power (P): intensita' fusa nei canali.
   const k = c.P == null ? 1 : pct(c.P) / 100;
-  const out = { A: pct(c.A * k), B: pct(c.B * k), W: pct(c.W * k) };
+  const ch = v => clamp100(Number(v) || 0);
+  const out = { A: ch(c.A * k), B: ch(c.B * k), W: ch(c.W * k) };
   // F fade si/no (assente = tiene solo a fine giornata); T temporizzata: I/O minuti di rampa in entrata/uscita.
   if (typeof c.F === 'boolean') out.F = c.F;
   if (typeof c.T === 'boolean') out.T = c.T;

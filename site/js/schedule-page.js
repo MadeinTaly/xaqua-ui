@@ -14,7 +14,7 @@
   var toSlot = function (t, mid, id, label, values) { return { id: id, time: t, model: mid, label: label || undefined, values: values || undefined }; };
   var KEYS = [['A', 'Ambra', '#f59e0b'], ['B', 'Blu', '#3b82f6'], ['W', 'Bianco', '#9ca3af']];
   var FIELDS = KEYS.map(function (k) {
-    return { key: k[0], type: 'range', label: k[1], min: 0, max: 100, step: 1, unit: '%', default: 0, accent: k[2] };
+    return { key: k[0], type: 'range', label: k[1], min: 0, max: 100, step: 0.1, unit: '%', default: 0, accent: k[2] };
   }).concat([{ key: 'F', type: 'toggle', label: 'Fade', default: true },
     { key: 'T', type: 'toggle', label: 'Temporizzata', default: false },
     { key: 'I', type: 'number', label: 'Entrata', min: 0, max: 720, step: 5, default: 0 },
@@ -25,13 +25,40 @@
     { key: 'XS', type: 'range', label: 'Velocità', min: 0, max: 100, step: 1, unit: '%', default: 50 }]);
   // Fade e' un interruttore; Temporizzata (sotto Fade) apre i minuti di rampa in entrata/uscita.
   // La libreria non ha campi condizionali: li disegna la pagina e li nasconde lei.
+  // Sezioni richiudibili (Colore, Dissolvenza, Effetto): l'intestazione sta sopra il primo campo del gruppo;
+  // chiusa mostra un riassunto. Lo stato resta tra un dialog e l'altro.
+  var GROUP = { A: 'col', B: 'col', W: 'col', F: 'fade', T: 'fade', I: 'fade', O: 'fade', X: 'fx', XI: 'fx', XS: 'fx' };
+  var HEAD = { A: ['col', 'Colore'], F: ['fade', 'Dissolvenza'], X: ['fx', 'Effetto'] };
+  var closed = { col: false, fade: true, fx: true };
+  function withHead(row, k) {
+    if (!HEAD[k]) return row;
+    var g = HEAD[k][0], wrap = document.createElement('div'), h = document.createElement('button');
+    var name = document.createElement('span'), sum = document.createElement('span');
+    h.type = 'button'; h.className = 'sm-head'; h.dataset.g = g; name.textContent = HEAD[k][1]; sum.className = 'sm-sum';
+    h.append(name, sum);
+    h.onclick = function () { closed[g] = !closed[g]; syncFade(h); };
+    wrap.append(h, row);
+    return wrap;
+  }
   function syncFade(node) {
     var root = node.getRootNode(), q = function (k) { return root.querySelector('.sm-fade-' + k); };
     var f = q('F'), t = q('T'), on = f && f.querySelector('input').checked, timed = on && t && t.querySelector('input').checked;
-    var show = function (n, v) { var w = n && (n.closest('.dr-field') || n); if (w) w.style.display = v ? '' : 'none'; };
-    show(t, on); show(q('I'), timed); show(q('O'), timed);
-    var x = q('X'), fx = x && x.querySelector('select').value;
-    show(q('XI'), fx); show(q('XS'), fx);
+    var x = q('X'), fx = x && x.querySelector('select');
+    var vis = { A: 1, B: 1, W: 1, F: 1, T: on, I: timed, O: timed, X: 1, XI: fx && fx.value, XS: fx && fx.value };
+    Object.keys(vis).forEach(function (k) {
+      var n = q(k), w = n && (HEAD[k] ? n : n.closest('.dr-field') || n);
+      if (w) w.style.display = vis[k] && !closed[GROUP[k]] ? '' : 'none';
+    });
+    var val = function (k) { var n = q(k); return n ? n.querySelector('.sm-val').textContent : ''; };
+    var mins = function (k) { var n = q(k); return n ? n.querySelector('input').value + '′' : ''; };
+    var sum = { col: 'A ' + val('A') + ' · B ' + val('B') + ' · W ' + val('W'),
+      fade: !on ? 'no' : timed ? mins('I') + ' / ' + mins('O') : 'sì',
+      fx: fx ? fx.options[fx.selectedIndex].text : '' };
+    Array.prototype.forEach.call(root.querySelectorAll('.sm-head'), function (h) {
+      var g = h.dataset.g;
+      h.setAttribute('aria-expanded', !closed[g]);
+      h.querySelector('.sm-sum').textContent = closed[g] ? sum[g] : '';
+    });
   }
   // Effetto: select + intensità/velocità (visibili solo con un effetto scelto, vedi syncFade).
   function fxField(ctx) {
@@ -50,10 +77,26 @@
       row.append(txt, inp, out);
     }
     setTimeout(function () { syncFade(row); });
-    return row;
+    return withHead(row, k);
+  }
+  // Canale colore: barra + tastino "0,1" per lo zoom sui decimali (fine-range.js).
+  var pctTxt = function (v) { return String(v).replace('.', ',') + '%'; };
+  function channelField(ctx) {
+    var row = document.createElement('div'), txt = document.createElement('span'), out = document.createElement('span');
+    var inp = document.createElement('input'), btn = document.createElement('button');
+    row.className = 'sm-fade sm-ch sm-fade-' + ctx.field.key; out.className = 'sm-val'; txt.textContent = ctx.field.label; btn.className = 'sm-fine';
+    inp.type = 'range'; inp.style.accentColor = ctx.field.accent; inp.setAttribute('aria-label', ctx.field.label);
+    out.textContent = pctTxt(Number(ctx.value) || 0);
+    inp.oninput = function () { out.textContent = pctTxt(ctx.set(inp.value, false)); };
+    inp.onchange = function () { out.textContent = pctTxt(ctx.set(inp.value, true)); };
+    window.fineRange(inp, btn, Number(ctx.value) || 0);
+    row.append(txt, inp, out, btn);
+    setTimeout(function () { syncFade(row); });
+    return withHead(row, ctx.field.key);
   }
   function fadeField(ctx) {
     var k = ctx.field.key; if (k === 'X' || k === 'XI' || k === 'XS') return fxField(ctx);
+    if (k === 'A' || k === 'B' || k === 'W') return channelField(ctx);
     if ('FTIO'.indexOf(k) < 0) return null;
     var row = document.createElement('label'), inp = document.createElement('input'), txt = document.createElement('span');
     row.className = 'sm-fade sm-fade-' + k + (k === 'F' ? '' : ' sm-fade-sub'); txt.textContent = ctx.field.label;
@@ -68,7 +111,7 @@
       row.append(txt, inp, unit);
     }
     setTimeout(function () { syncFade(row); });
-    return row;
+    return withHead(row, k);
   }
 
   function assetColor(a) {
@@ -116,7 +159,14 @@
     '.sm-fade-I span:first-child,.sm-fade-O span:first-child{min-width:4.5rem}' +
     '.sm-fade input[type=number]{width:5rem;height:2.3rem;font:inherit;text-align:end;padding:0 .4rem}' +
     '.sm-fade select{flex:1;min-width:0;height:2.3rem;font:inherit}.sm-fade input[type=range]{flex:1;min-width:0}' +
-    '.sm-fade-X span:first-child,.sm-fade-XI span:first-child,.sm-fade-XS span:first-child{min-width:5.5rem}';
+    '.sm-fade-X span:first-child,.sm-fade-XI span:first-child,.sm-fade-XS span:first-child{min-width:5.5rem}' +
+    '.sm-ch span:first-child{min-width:4rem}.sm-ch input{flex:1;min-width:0}.sm-ch span:nth-child(3){min-width:3.2rem;text-align:end}' +
+    '.sm-head{display:flex;align-items:center;gap:.6rem;width:100%;margin:.4rem 0 .2rem;padding:.35rem 0;border:0;' +
+    'border-bottom:1px solid rgb(255 255 255/.12);background:none;color:inherit;font:inherit;font-weight:600;cursor:pointer;text-align:start}' +
+    '.sm-head::before{content:"▾";transition:transform .15s}.sm-head[aria-expanded=false]::before{transform:rotate(-90deg)}' +
+    '.sm-sum{margin-inline-start:auto;font-weight:400;font-size:.8rem;opacity:.6}' +
+    '.sm-fine{flex:none;font:inherit;font-size:.7rem;padding:.15rem .4rem;border:1px solid currentColor;border-radius:.4rem;' +
+    'background:none;color:inherit;opacity:.55;cursor:pointer}.sm-fine[aria-pressed=true]{opacity:1;background:#3b82f6;border-color:#3b82f6;color:#fff}';
   function addDividers(root) {
     Array.prototype.forEach.call(root.querySelectorAll('.dr-model-option.sm-grp'), function (b) {
       var prev = b.previousElementSibling;

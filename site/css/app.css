@@ -91,6 +91,9 @@
 .label { display: block; font-size: .875rem; font-weight: 550; color: var(--app-muted); margin-bottom: .4rem; }
 .toast { position: fixed; bottom: calc(5.5rem + env(safe-area-inset-bottom)); right: 1rem; z-index: 60; max-width: calc(100vw - 2rem); padding: .85rem 1.25rem; border-radius: 1.25rem; color: #fff; box-shadow: 0 10px 32px rgb(0 0 0 / 15%); font-size: .875rem; font-weight: 550; }
 .slider-amber { accent-color: #b57520; }
+/* tastino zoom decimali (fine-range.js) */
+.fine-btn { font-size: .7rem; padding: .1rem .4rem; border: 1px solid currentColor; border-radius: .4rem; opacity: .55; }
+.fine-btn[aria-pressed=true] { opacity: 1; background: #3b82f6; border-color: #3b82f6; color: #fff; }
 .slider-blue { accent-color: #3f8cbb; }
 .slider-white { accent-color: #789286; }
 .app-shell input[type="range"] { height: 6px; cursor: pointer; }

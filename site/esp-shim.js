@@ -8,7 +8,9 @@
   const EFFECTS = ['clouds', 'rain', 'lightning', 'storm', 'ripple', 'fog'];
   const num = (v) => typeof v === 'number' && Number.isFinite(v) ? v : null;
   const clampInt = (v, lo, hi) => Math.max(lo, Math.min(hi, Math.round(Number(v) || 0)));
-  const toColor = (c) => ({ Amber: Math.round(c.A || 0), Blue: Math.round(c.B || 0), White: Math.round(c.W || 0) });
+  const r1 = (v) => Math.round(v * 10) / 10;
+  const clamp1 = (v) => Math.max(0, Math.min(100, r1(Number(v) || 0)));
+  const toColor = (c) => ({ Amber: r1(c.A || 0), Blue: r1(c.B || 0), White: r1(c.W || 0) });
   class HttpError extends Error { constructor(status, msg) { super(msg); this.status = status; } }
 
   // Spenta = colore manuale senza luce (come fa POST /api/power con on=false).
@@ -144,7 +146,7 @@
       if (!schedCache || now() - schedCache.at > 60000) schedCache = { at: now(), list: (await call('GET', '/api/schedule')).ColorTransitionList || [] };
       const e = XA.expectedAt(schedCache.list, +m[1] * 3600 + +m[2] * 60 + +m[3]);
       const cur = toColor(st.out || {});
-      const expected = e && { Amber: Math.round(e.Amber), Blue: Math.round(e.Blue), White: Math.round(e.White) };
+      const expected = e && { Amber: r1(e.Amber), Blue: r1(e.Blue), White: r1(e.White) };
       const deviation = expected ? Math.max(...['Amber', 'Blue', 'White'].map((k) => Math.abs(cur[k] - expected[k]))) : 0;
       const L = (c) => ({ A: c.Amber, B: c.Blue, W: c.White });
       return { lampTime: st.time, current: L(cur), expected: expected && L(expected), deviation, ok: !expected || deviation <= tol };
@@ -177,7 +179,7 @@
       if (is('GET', '/api/lampinfo') || is('GET', '/api/status')) return home(true);
       if (is('GET', '/api/color')) return toColor((await getState()).out || {});
       if (is('POST', '/api/color')) {
-        await send('POST', '/api/color', { A: clampInt(body.Amber, 0, 100), B: clampInt(body.Blue, 0, 100), W: clampInt(body.White, 0, 100) });
+        await send('POST', '/api/color', { A: clamp1(body.Amber), B: clamp1(body.Blue), W: clamp1(body.White) });
         return { ok: true };
       }
       if (is('POST', '/api/color/auto')) { await send('POST', '/api/auto', {}); return { ok: true }; }
