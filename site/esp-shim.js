@@ -179,7 +179,8 @@
       if (is('GET', '/api/lampinfo') || is('GET', '/api/status')) return home(true);
       if (is('GET', '/api/color')) return toColor((await getState()).out || {});
       if (is('POST', '/api/color')) {
-        await send('POST', '/api/color', { A: clamp1(body.Amber), B: clamp1(body.Blue), W: clamp1(body.White) });
+        const hold = Math.round(Number(body.holdMin));
+        await send('POST', '/api/color', { A: clamp1(body.Amber), B: clamp1(body.Blue), W: clamp1(body.White), ...(hold > 0 ? { hold_min: Math.min(hold, 1440) } : {}) });
         return { ok: true };
       }
       if (is('POST', '/api/color/auto')) { await send('POST', '/api/auto', {}); return { ok: true }; }

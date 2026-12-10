@@ -176,6 +176,7 @@
     <button onclick="applyColor()" class="btn-primary w-full" id="btn-apply">
       Applica Colore
     </button>
+    <button onclick="photoLight()" class="btn-secondary w-full mt-3">📷 Luce per foto (3 min)</button>
     <button onclick="backToSchedule()" class="btn-secondary w-full mt-3">Torna alla schedule</button>
   </div>
 
@@ -271,6 +272,12 @@ async function post(url, body) {
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(j.error || r.status);
   return j;
+}
+// Meno blu e piu' bianco/ambra: la fotocamera bilancia il bianco senza dominante blu. Poi la lampada torna da sola alla schedule.
+const PHOTO = { Amber: 60, Blue: 30, White: 100, holdMin: 3 };
+async function photoLight() {
+  try { await post('/api/color', PHOTO); showToast('Luce foto per 3 minuti, poi torna la schedule', 'success'); }
+  catch (e) { showToast('Errore: ' + e.message, 'error'); }
 }
 async function backToSchedule() {
   try { await post('/api/color/auto'); showToast('Torna alla schedule', 'success'); }
